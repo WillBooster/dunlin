@@ -1,6 +1,22 @@
 # Agent syntax results
 
-Dunlin uses inline field initializers and a single simultaneous update. The [trial records](trials.jsonl) contain 972 CLI trials through variant J. Each includes every attempt's token counts and verdict. K is the live CLI reference. Its additional guidance on constructing collections and writing provable contracts is outside these measurements. The separate subagent check below uses no CLI trials.
+Dunlin uses inline field initializers and a single simultaneous update. The [CLI records](trials.jsonl) cover 972 trials through J and 87 more with the K guide. Each includes every attempt's token counts and verdict. The [subagent records](subagents.jsonl) cover the separate K check.
+
+## Variant K
+
+The live CLI topics explain collection construction, lookups, updates and the fragment supported by the prover. We reran every prompt changed since J, once per agent, with the current grader. This includes the allowance check with zero prior usage and a request below the cap. A preliminary run of the 18 holdout and transfer tasks per CLI preceded the final machine guide and is excluded.
+
+| Changed prompts |   agy | Claude Code | Codex CLI | Isolated subagents | Mean input per success |
+| --------------- | ----: | ----------: | --------: | -----------------: | ---------------------: |
+| Development     | 16/16 |       16/16 |     16/16 |              16/16 |                 325.81 |
+| Holdout         |   8/8 |         8/8 |       8/8 |                8/8 |                 339.75 |
+| Transfer        |   5/5 |         5/5 |       5/5 |                5/5 |                 332.40 |
+
+All four groups passed on the first attempt with zero semantic errors. Each used 9,593 task and reference tokens, or 330.79 per success. For each subagent we put one prompt in a file and allowed file access only to read it and save the answer. The input total excludes the file-handling instruction (about 41 additional input tokens per trial) and tool overhead. Output counts use the trimmed source.
+
+To compare all 42 tasks once per CLI, use repetition zero from K for data, contracts and machines. Use repetition zero from I for the 13 byte-identical function and edit prompts. Replaying those answers with the current grader confirmed the same verdicts. Each CLI passed 42/42 initially with 283.05 input tokens per success.
+
+On the 36 tasks shared with A, the same comparison gives 279.78 input tokens per success for K versus 941.44 for agy, 2,070.28 for Claude Code and 1,326.42 for Codex CLI with A. J used only 228.44. We kept K to cover operations and proof restrictions absent from J. The extra guidance costs 51.33 tokens per task on this set and showed no accuracy gain. These comparisons reuse tasks from earlier rounds.
 
 ## Variant J
 
@@ -84,7 +100,7 @@ A separate agent wrote six tasks after I was fixed, without reading earlier task
 
 The Codex app launched each subagent with `spawn_agent` and `fork_turns: "none"`. No model or reasoning override was passed. The launcher inherited the parent GPT-6 model. The effective reasoning setting and exact model build were unrecorded. These observations are separate from Codex CLI with its explicit selector and low effort.
 
-Each subagent received one prompt without earlier conversation history, tools, tests or solutions. On the 12 tasks H passed 11 initially and all 12 after one compiler diagnostic. The initial failure declared a local before a guard. Six prompts changed for I. Fresh subagents passed those six on their first attempt. The other six first answers passed unchanged. The 12 I prompts totalled 3,051 input tokens. Six more fresh subagents passed the independent tasks on the first attempt with 1,482 input tokens in total. These counts come from the same grader and tokenizer as the CLI study. The subagent repair used the existing conversation.
+For H through J each subagent received one prompt without earlier conversation history, tools, tests or solutions. On the 12 tasks H passed 11 initially and all 12 after one compiler diagnostic. The initial failure declared a local before a guard. Six prompts changed for I. Fresh subagents passed those six on their first attempt. The other six first answers passed unchanged. The 12 I prompts totalled 3,051 input tokens. Six more fresh subagents passed the independent tasks on the first attempt with 1,482 input tokens in total. These counts come from the same grader and tokenizer as the CLI study. The subagent repair used the existing conversation.
 
 For J, six fresh subagents passed the four changed tasks from the 12-task set and both changed independent tasks on their first attempts. Counting identical prompts once, the 12-task set took 3,027 input tokens and the independent set took 1,470.
 
@@ -95,5 +111,7 @@ With the [WillBooster Tree-sitter grammar](https://github.com/WillBooster/tree-s
 ## Measurement limits
 
 The runs used Bun 1.5.0, Z3 5.5.0, Codex CLI 0.180.0, Claude Code 2.1.358 and agy 1.6.7. The model identifiers in the records are CLI selectors and may resolve differently over time. A preliminary Codex model availability check failed before generating source. The measured runs used the supported selector recorded in each row.
+
+The records keep the verdicts at trial time. Replaying the saved attempts with the current compiler changed five first answers on the H greenhouse task from rejection to acceptance because a guard can follow a local binding. No other verdict changed.
 
 Input per success counts the task, reference and all repair inputs across the group, divided by passes. Counts use o200k_base. Provider overhead, caches, tool initialization and monetary fees were unmeasured. Timings include process startup and waiting, with concurrent sessions. No selection depends on elapsed time. A pass covers the [grader's checks](README.md), including proof obligations on the scalar contract tasks. It does not guarantee behavior beyond those checks.
