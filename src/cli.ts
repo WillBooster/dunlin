@@ -34,7 +34,7 @@ const references = new Map([
   ['INVARIANT', 'machines.invariants'],
   ['MATCH', 'data.match'],
   ['ARITY', 'functions'],
-  ['RECURSION', 'functions'],
+  ['RECURSION', 'syntax'],
   ['DUPLICATE', 'syntax.names'],
   ['LIMIT', 'syntax.limits'],
   ['BUDGET', 'verification'],

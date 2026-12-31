@@ -38,6 +38,7 @@ test('invalid lookups lead to a valid parent or the index', () => {
 
 test('compiler errors identify a topic that the CLI can open', () => {
   for (const [source, code, topic] of [
+    ['fn f() -> Nat { f() }', 'RECURSION', 'syntax'],
     ['fn f(x: Int) -> Nat { x }', 'TYPE', 'types.numeric'],
     ['fn f() -> Nat { let x = []; 0 }', 'TYPE', 'collections'],
     ['fn f(v: Option<Nat>) -> Nat { match v { None => 0 } }', 'MATCH', 'data.match'],
