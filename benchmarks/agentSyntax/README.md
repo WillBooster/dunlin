@@ -48,10 +48,12 @@ Before selecting a replacement, require at least 80% first-pass and 95% final su
 
 ## Parser agreement
 
-Use the Wasm grammar from [tree-sitter-dunlin](https://github.com/WillBooster/tree-sitter-dunlin) with the pinned WillBooster Web Tree-sitter runtime. From the Dunlin checkout with a sibling grammar checkout, run the following command.
+Use the [measured Wasm grammar](https://github.com/WillBooster/tree-sitter-dunlin/blob/8b2095ff06b7fe6a02e03e0938d5853e0fd948f6/tree-sitter-dunlin.wasm) with the pinned WillBooster Web Tree-sitter runtime. Run these commands from the Dunlin checkout to use the exact revision in the results.
 
 ```sh
-bun benchmarks/agentSyntax/compare.ts ../tree-sitter-dunlin/tree-sitter-dunlin.wasm
+mkdir -p .tmp
+curl -fsSL https://raw.githubusercontent.com/WillBooster/tree-sitter-dunlin/8b2095ff06b7fe6a02e03e0938d5853e0fd948f6/tree-sitter-dunlin.wasm -o .tmp/measured.wasm
+bun benchmarks/agentSyntax/compare.ts .tmp/measured.wasm
 ```
 
 The checker starts with the 36 reference programs. Supply a directory as a second argument to include additional valid `.dunlin` files. For each token the checker tries deletion, duplication and replacement with a contextual keyword or a comma. It deduplicates the resulting sources and compares syntax acceptance. A Tree-sitter tree with recovery errors counts as rejection. Any disagreement produces a failing exit code and the first ten mismatches go to stderr. This comparison checks acceptance only. It does not compare tree structure, types or behavior.
