@@ -67,7 +67,11 @@ export const tasks: Task[] = [...functionProblems, ...machineProblems].map((prob
   holdout: holdouts.has(problem.id),
   prompt: (dialect) => taskPrompt(problem, dialect),
   nativePrompt: (dialect = 'next') => taskPrompt(problem, dialect, nativeSignature),
-  grade: (p, r) => {
+  grade: grader(problem),
+}));
+
+export function grader(problem: FunctionProblem | MachineProblem): Task['grade'] {
+  return (p, r) => {
     if ([...p.functions, ...p.machines].filter((item) => item.pub).length !== 1) return false;
     try {
       return 'signature' in problem ? gradeFunction(problem, p, r) : gradeMachine(problem, p, r);
@@ -75,8 +79,8 @@ export const tasks: Task[] = [...functionProblems, ...machineProblems].map((prob
       if (error instanceof DunlinError) return false;
       throw error;
     }
-  },
-}));
+  };
+}
 
 function taskPrompt(
   problem: FunctionProblem | MachineProblem,
@@ -109,7 +113,7 @@ function machinePrompt(problem: MachineProblem, view: string): string {
   return `Implement one public machine ${problem.name} with exactly these fields and initial values (${state.join(', ')}). Actions are ${problem.actions.join(', ')}. Provide one public view ${view}. Use requires to reject disallowed actions. Preserve unspecified fields. Include a named invariant and a terminal condition. ${problem.description}`;
 }
 
-export function gradeFunction(problem: FunctionProblem, program: Program, runtime: Runtime): boolean {
+function gradeFunction(problem: FunctionProblem, program: Program, runtime: Runtime): boolean {
   const fn = program.functions.find((item) => item.pub);
   if (!fn || signature(fn) !== problem.signature || !matchesDataDeclarations(problem.id, program)) return false;
   for (const [args, result] of problem.examples) {
@@ -124,12 +128,8 @@ export function gradeFunction(problem: FunctionProblem, program: Program, runtim
 }
 
 function matchesDataDeclarations(id: string, program: Program): boolean {
-  if (['point', 'route', 'mirror'].includes(id)) {
-    const point = program.structs.find((item) => item.name === 'Point');
-    if (!point?.pub) return false;
-    const fields = point.fields.map((field) => `${field.name}: ${field.type}`).toSorted();
-    if (!equal(fields, ['x: Int', 'y: Int'])) return false;
-  }
+  if (id === 'timesheet') return hasStruct(program, 'Shift', ['hours: Nat', 'paid: Bool']);
+  if (['point', 'route', 'mirror'].includes(id) && !hasStruct(program, 'Point', ['x: Int', 'y: Int'])) return false;
   if (id !== 'parcel' && id !== 'route') return true;
   const name = id === 'parcel' ? 'Parcel' : 'Move';
   const decl = program.enums.find((item) => item.name === name);
@@ -137,6 +137,11 @@ function matchesDataDeclarations(id: string, program: Program): boolean {
   const expected =
     id === 'parcel' ? ['Box(Nat)', 'Letter()', 'Tube(Nat,Nat)'] : ['East(Int)', 'North(Int)', 'Origin()'];
   return equal(decl.variants.map((v) => `${v.name}(${v.types.join(',')})`).toSorted(), expected);
+}
+
+function hasStruct(program: Program, name: string, expected: string[]): boolean {
+  const struct = program.structs.find((item) => item.name === name);
+  return !!struct?.pub && equal(struct.fields.map((field) => `${field.name}: ${field.type}`).toSorted(), expected);
 }
 
 function rejectsWrongResults(program: Program, fn: Fn, args: Value[], result: Value): boolean {
@@ -152,7 +157,7 @@ function rejectsWrongResults(program: Program, fn: Fn, args: Value[], result: Va
   return true;
 }
 
-export function gradeMachine(problem: MachineProblem, program: Program, runtime: Runtime): boolean {
+function gradeMachine(problem: MachineProblem, program: Program, runtime: Runtime): boolean {
   const machine = program.machines.find((item) => item.pub);
   if (!machine || machine.name !== problem.name || machine.invariants.length === 0 || !machine.terminal) return false;
   if (!matchesStateFields(problem, machine.state)) return false;

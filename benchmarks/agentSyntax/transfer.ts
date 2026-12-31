@@ -1,8 +1,5 @@
-import { isDeepStrictEqual as equal } from 'node:util';
-
-import { DunlinError, type Program } from '../../src/ast';
 import type { Struct, Variant } from '../../src/values';
-import { type FunctionProblem, gradeFunction, gradeMachine, type MachineProblem, type Task } from './tasks';
+import { type FunctionProblem, grader, type MachineProblem, type Task } from './tasks';
 
 const none: Variant = { tag: 'None', args: [] };
 const timesheet = {
@@ -173,27 +170,8 @@ function transferTask(problem: FunctionProblem | MachineProblem): Task {
     holdout: true,
     prompt,
     nativePrompt: prompt,
-    grade(program, runtime) {
-      if ([...program.functions, ...program.machines].filter((item) => item.pub).length !== 1) return false;
-      if (problem.id === 'timesheet' && !hasShift(program)) return false;
-      try {
-        return 'signature' in problem
-          ? gradeFunction(problem, program, runtime)
-          : gradeMachine(problem, program, runtime);
-      } catch (error) {
-        if (error instanceof DunlinError) return false;
-        throw error;
-      }
-    },
+    grade: grader(problem),
   };
-}
-
-function hasShift(program: Program): boolean {
-  const decl = program.structs.find((item) => item.name === 'Shift');
-  return (
-    !!decl?.pub &&
-    equal(decl.fields.map((field) => `${field.name}: ${field.type}`).toSorted(), ['hours: Nat', 'paid: Bool'])
-  );
 }
 
 function shift(hours: bigint, paid: boolean): Struct {
