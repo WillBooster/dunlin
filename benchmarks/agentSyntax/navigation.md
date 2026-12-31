@@ -19,6 +19,17 @@ Each row covers nine trials. The invocation count is a total across those trials
 
 Six separate Codex app subagents tried just the lift task. All six passed on their first submission, using 3,326, 643, 440, 617, 522 and 361 input tokens respectively in A through F. Each had a fresh conversation (`fork_turns: "none"`, inherited GPT-6, no override). We counted the task file and CLI replies. File handling instructions, file I/O and subagent timing are outside those measurements.
 
+We repeated the six subagent conditions with fresh conversations and the same prompts. The `timed` records below measure from displaying the task through receiving the source, including documentation and check calls. They exclude agent launch. Compare times within this group. Each input total counts one copy of the task and each CLI reply, excluding repeated context.
+
+| Condition | First answer | Input tokens | CLI invocations | Seconds |
+| --------- | ------------ | -----------: | --------------: | ------: |
+| A         | Pass         |         3326 |               0 |    4.86 |
+| B         | Pass         |          643 |               0 |    4.75 |
+| C         | Pass         |          440 |               2 |   10.65 |
+| D         | Pass         |          452 |               3 |   12.06 |
+| E         | Pass         |          522 |               4 |   13.42 |
+| F         | Pass         |          459 |               3 |   12.06 |
+
 ## Refinements
 
 We repeated D on the same nine agent-task pairs. All passed initially at each stage. The prototypes are recorded with a `stage` field.
