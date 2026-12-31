@@ -54,6 +54,7 @@ const functions: FunctionProblem[] = [
       [[8n, 3n, 5n], 5n],
       [[7n, 7n, 1n], 0n],
       [[0n, 0n, 3n], 0n],
+      [[10n, 0n, 3n], 3n],
       [[4n, 0n, 7n], 4n],
     ],
     rejected: [
