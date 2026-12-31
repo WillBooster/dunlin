@@ -1,7 +1,7 @@
 import { DunlinError, type Named, type Position, type Program, type Type } from './ast';
 
-export function fail(code: string, message: string, at: Position): never {
-  throw new DunlinError(code, message, { line: at.line, column: at.column });
+export function fail(code: string, message: string, at: Position, topic?: string): never {
+  throw new DunlinError(code, message, { line: at.line, column: at.column }, undefined, topic);
 }
 
 export function byName<T extends Named>(items: T[]): Map<string, T> {
@@ -13,8 +13,8 @@ export function byName<T extends Named>(items: T[]): Map<string, T> {
   return index;
 }
 
-export function arity(name: string, count: number, expected: number, at: Position): void {
-  if (count !== expected) fail('ARITY', `${name} expects ${expected} argument(s), got ${count}`, at);
+export function arity(name: string, count: number, expected: number, at: Position, topic?: string): void {
+  if (count !== expected) fail('ARITY', `${name} expects ${expected} argument(s), got ${count}`, at, topic);
 }
 
 // The parser removes whitespace. Split only commas at the outermost level.

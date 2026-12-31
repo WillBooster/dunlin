@@ -26,7 +26,7 @@ export class Runtime {
   call(name: string, args: Value[]): Value {
     this.budget = new Validator(this.program);
     const fn = this.functions.get(name);
-    if (!fn?.pub) fail('NAME', `Unknown public function '${name}'`, fn ?? origin);
+    if (!fn?.pub) fail('NAME', `Unknown public function '${name}'`, fn ?? origin, 'diagnostics.inputs');
     return this.invoke(fn, this.parameters(fn, args), true);
   }
 
@@ -88,11 +88,11 @@ export class Runtime {
 
   private parameters(fn: Named & Pick<Fn, 'params'>, args: Value[]): Env {
     if (!Array.isArray(args)) fail('TYPE', 'Expected an argument array', fn);
-    arity(fn.name, args.length, fn.params.length, fn);
+    arity(fn.name, args.length, fn.params.length, fn, 'diagnostics.inputs');
     const env: Env = new Map();
     for (const [i, param] of fn.params.entries()) {
       const value = args[i]!;
-      this.budget.value(value, param.type, param);
+      this.budget.value(value, param.type, param, 'diagnostics.inputs');
       env.set(param.name, value);
     }
     return env;

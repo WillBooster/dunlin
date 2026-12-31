@@ -310,12 +310,9 @@ class Checker {
   private builtin(e: Node<'call'>, args: Expr[], env: Scope, expected?: Type): Type {
     const { name } = e;
     const empty = emptyTypes.get(name);
-    if (empty) {
-      arity(name, args.length, 0, e);
-      if (!expected?.startsWith(`${empty}<`)) fail('TYPE', `${name} needs an expected ${empty} type`, e);
-      return expected;
-    }
-    arity(name, args.length, name === 'size' ? 1 : name === 'put' ? 3 : 2, e);
+    if (empty) return emptyCollection(e, empty, expected);
+    const params = name === 'size' ? 0 : name === 'put' ? 2 : 1;
+    arity(name, e.args.length, e.receiver ? params : params + 1, e);
     const update = ['append', 'add', 'put', 'remove'].includes(name);
     const type = this.expr(args[0]!, env, update ? expected : undefined);
     const [kind, [key, value]] = splitType(type);
@@ -333,6 +330,13 @@ class Checker {
 export function callsBuiltin(call: Node<'call'>, functions: Map<string, Fn>): boolean {
   const builtin = receivers.has(call.name) || emptyTypes.has(call.name);
   return builtin && (call.receiver !== undefined || !functions.has(call.name));
+}
+
+function emptyCollection(e: Node<'call'>, type: string, expected?: Type): Type {
+  if (e.receiver) fail('ARITY', `Call ${e.name}() without a receiver`, e);
+  arity(e.name, e.args.length, 0, e);
+  if (!expected?.startsWith(`${type}<`)) fail('TYPE', `${e.name} needs an expected ${type} type`, e);
+  return expected;
 }
 
 function bindPattern(arm: Arm, type: Type, remaining: Map<string, Type[]>, env: Scope): void {

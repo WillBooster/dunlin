@@ -26,7 +26,7 @@ const inputSchema = z.object({ action: z.string(), args: z.custom(Array.isArray)
 export function explore(program: Program, machine: string, inputs: Input[], budget = 10_000): Exploration {
   const runtime = new Runtime(program);
   const decl = program.machines.find((item) => item.pub && item.name === machine);
-  if (!decl) fail('NAME', `Unknown public machine '${machine}'`, { line: 1, column: 1 });
+  if (!decl) fail('NAME', `Unknown public machine '${machine}'`, { line: 1, column: 1 }, 'verification');
   const queue = new StateQueue(decl, budget);
   let current: Node | undefined;
   let attempted: Input | undefined;
@@ -72,9 +72,10 @@ function validateInputs(program: Program, machine: Machine, inputs: Input[]): vo
       fail('TYPE', 'Each input needs an action name and an argument array', machine);
     }
     const action = actions.get(input.action);
-    if (!action) fail('NAME', `Unknown action '${input.action}'`, machine);
-    arity(action.name, input.args.length, action.params.length, action);
-    for (const [i, param] of action.params.entries()) validator.value(input.args[i]!, param.type, param);
+    if (!action) fail('NAME', `Unknown action '${input.action}'`, machine, 'verification');
+    arity(action.name, input.args.length, action.params.length, action, 'verification');
+    for (const [i, param] of action.params.entries())
+      validator.value(input.args[i]!, param.type, param, 'verification');
   }
 }
 

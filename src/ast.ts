@@ -9,7 +9,8 @@ export class DunlinError extends Error {
     readonly code: string,
     message: string,
     readonly at: Position,
-    readonly hint?: string
+    readonly hint?: string,
+    readonly topic?: string
   ) {
     super(message);
   }

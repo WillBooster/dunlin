@@ -102,10 +102,10 @@ export class Validator extends Budget {
     }
   }
 
-  value(value: Value, type: Type, at: Position): void {
+  value(value: Value, type: Type, at: Position, topic?: string): void {
     this.enter(at);
     this.scalar(value, at);
-    if (!this.matches(value, type, at)) fail('TYPE', `Invalid value for ${type}`, at);
+    if (!this.matches(value, type, at)) fail('TYPE', `Invalid value for ${type}`, at, topic);
     this.leave();
   }
 

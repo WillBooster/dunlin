@@ -32,6 +32,7 @@ test('CLI reports an unknown proof when Z3 is unavailable', () => {
   expect(proc.exitCode).toBe(1);
   expect(JSON.parse(proc.stdout.toString())).toEqual({
     ok: false,
+    docs: 'dunlinc docs contracts.proof',
     proofs: [{ target: 'identity', status: 'UNKNOWN', reason: expect.stringContaining('z3') }],
   });
 });
@@ -45,6 +46,6 @@ test('CLI reports a failure for empty proof targets and gives positions for pars
     expect(proc.exitCode).toBe(1);
     const message = JSON.parse(proc.stdout.toString());
     if (code) expect(message).toMatchObject({ ok: false, diagnostics: [{ line: 1, column: 18, code }] });
-    else expect(message).toEqual({ ok: false, proofs: [] });
+    else expect(message).toEqual({ ok: false, proofs: [], docs: 'dunlinc docs contracts.proof' });
   }
 });
