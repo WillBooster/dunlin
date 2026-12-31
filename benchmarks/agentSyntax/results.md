@@ -4,7 +4,9 @@ Dunlin uses inline field initializers and a single simultaneous update. The [CLI
 
 ## Variant K
 
-The live CLI topics explain collection construction, lookups, updates and the fragment supported by the prover. We reran every prompt changed since J, once per agent, with the current grader. This includes the allowance check with zero prior usage and a request below the cap. A preliminary run of the 18 holdout and transfer tasks per CLI preceded the final machine guide and is excluded.
+The live CLI topics explain collection construction, lookups, updates and the fragment supported by the prover. We reran every prompt changed since J, once per agent. This includes the allowance check with zero prior usage and a request below the cap. A preliminary run of the 18 holdout and transfer tasks per CLI preceded the final machine guide and is excluded.
+
+After collecting the answers we added Lift traces that test both key values for every destination, including the return to floor zero. We replayed all nine saved CLI answers and three isolated subagent answers for Lift across I, J and K. All 12 still passed. The grader also checked all 1,024 ways to allow or reject a trip based on its destination (0 through 4) and key status while keeping the other rules fixed. Only the specified policy passed. The published records contain metrics only, so readers can repeat the experiment with fresh answers but cannot replay our saved source.
 
 | Changed prompts |   agy | Claude Code | Codex CLI | Isolated subagents | Mean input per success |
 | --------------- | ----: | ----------: | --------: | -----------------: | ---------------------: |
