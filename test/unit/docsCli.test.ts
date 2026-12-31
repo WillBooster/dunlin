@@ -41,6 +41,8 @@ test('compiler errors identify a topic that the CLI can open', () => {
     ['fn f() -> Nat { f() }', 'RECURSION', 'syntax'],
     ['fn f(x: Int) -> Nat { x }', 'TYPE', 'types.numeric'],
     ['fn f(xs: List<Nat>) -> Nat { xs.len() }', 'NAME', 'collections'],
+    ['fn f(xs: List<Nat>) -> Nat { xs.length }', 'NAME', 'collections'],
+    ['fn f(s: String) -> Nat { s.length }', 'NAME', 'types'],
     ['fn f(xs: Vec<Nat>) -> Nat { 0 }', 'TYPE', 'collections'],
     ['fn f(xs: List<Nat>) -> Nat { xs.at(0) }', 'TYPE', 'data'],
     ['fn f() -> Nat { let x = None; 0 }', 'TYPE', 'data'],

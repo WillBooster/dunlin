@@ -237,7 +237,7 @@ class Checker {
   private field(e: Node<'field'>, env: Scope): Type {
     const base = this.expr(e.base, env);
     const field = this.structs.get(base)?.fields.find((item) => item.name === e.name);
-    if (!field) fail('NAME', `Unknown field '${e.name}' on ${base}`, e, 'data');
+    if (!field) fail('NAME', `Unknown field '${e.name}' on ${base}`, e, typeTopic(base));
     return field.type;
   }
 

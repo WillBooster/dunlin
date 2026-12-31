@@ -66,7 +66,7 @@ Success requires a nonempty list of targets and `PROVED` for every one. For mach
 
 ## Types
 
-`Nat` unsigned, `Int` signed. No implicit conversions. `Bool` has `true` and `false`. `String` uses JSON quotes and escapes. Both branches of `if ready { 1 } else { 0 }` need the same type. Only the chosen branch runs.
+`Nat` unsigned, `Int` signed. No implicit conversions. `Bool` has `true` and `false`. `String` uses JSON quotes and escapes. Use `s.size()` to count Unicode code points. Both branches of `if ready { 1 } else { 0 }` need the same type. Only the chosen branch runs.
 
 ### Calls
 
@@ -134,7 +134,7 @@ pub fn firstOrZero(values: List<Nat>) -> Nat {
 - `Set<T>` uses `emptySet()`, `.add(x)`, `.contains(x)`.
 - `Map<K,V>` uses `emptyMap()`, `.get(k)`, `.put(k,v)`.
 
-Lookups yield `Option`. Updates return new values. Sets and maps have `.remove(k)`. All have `.size()`.
+Lookups yield `Option`. Updates return new values. Sets and maps have `.remove(k)`. All have `.size()`, as does `String`.
 
 ### Construction
 
