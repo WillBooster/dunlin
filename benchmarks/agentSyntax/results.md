@@ -82,6 +82,8 @@ A separate agent wrote six tasks after I was fixed, without reading earlier task
 
 ## Isolated subagents
 
+The Codex app launched each subagent with `spawn_agent` and `fork_turns: "none"`. No model or reasoning override was passed. The launcher inherited the parent GPT-6 model. The effective reasoning setting and exact model build were unrecorded. These observations are separate from Codex CLI with its explicit selector and low effort.
+
 Each subagent received one prompt without earlier conversation history, tools, tests or solutions. On the 12 tasks H passed 11 initially and all 12 after one compiler diagnostic. The initial failure declared a local before a guard. Six prompts changed for I. Fresh subagents passed those six on their first attempt. The other six first answers passed unchanged. The 12 I prompts totalled 3,051 input tokens. Six more fresh subagents passed the independent tasks on the first attempt with 1,482 input tokens in total. These counts come from the same grader and tokenizer as the CLI study. The subagent repair used the existing conversation.
 
 For J, six fresh subagents passed the four changed tasks from the 12-task set and both changed independent tasks on their first attempts. Counting identical prompts once, the 12-task set took 3,027 input tokens and the independent set took 1,470.
