@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { DunlinError, type Machine, type Program } from './ast';
 import { type Fields, Runtime, type Value } from './runtime';
 import { arity, byName, fail } from './types';
@@ -19,59 +21,45 @@ interface Node {
 
 const maxStates = 100_000;
 const maxAttempts = 100_000;
+const inputSchema = z.object({ action: z.string(), args: z.custom(Array.isArray) });
 
-// Exhaustiveness and deadlocks are relative to these concrete action calls.
 export function explore(program: Program, machine: string, inputs: Input[], budget = 10_000): Exploration {
   const runtime = new Runtime(program);
   const decl = program.machines.find((item) => item.pub && item.name === machine);
   if (!decl) fail('NAME', `Unknown public machine '${machine}'`, { line: 1, column: 1 });
-  if (!Number.isSafeInteger(budget) || budget < 1 || budget > maxStates) {
-    fail('BUDGET', `State budget must be an integer from 1 to ${maxStates}`, decl);
-  }
-
-  const keys = new StateKeys();
-  const seen = new Set<string>();
-  const queue: Node[] = [];
-  let attempts = 0;
+  const queue = new StateQueue(decl, budget);
   let current: Node | undefined;
   let attempted: Input | undefined;
   try {
     validateInputs(program, decl, inputs);
-    const initial = runtime.init(machine);
-    seen.add(keys.fields(initial));
-    queue.push({ state: initial });
-    for (let head = 0; head < queue.length; head++) {
-      current = queue[head]!;
-      attempted = undefined;
+    queue.enqueue({ state: runtime.init(machine) });
+    for (current of queue.nodes.values()) {
       if (runtime.terminal(machine, current.state)) continue;
       let enabled = false;
       for (const input of inputs) {
-        attempted = undefined;
-        if (++attempts > maxAttempts) fail('LIMIT', 'Transition budget exhausted', decl);
-        keys.input(input);
+        queue.chargeInput(input);
         attempted = input;
         const state = runtime.step(machine, current.state, input.action, input.args);
-        if (state === undefined) continue;
-        enabled = true;
-        const key = keys.fields(state);
-        if (seen.has(key)) continue;
-        if (seen.size >= budget) fail('LIMIT', 'State budget exhausted', decl);
-        seen.add(key);
-        queue.push({ state, via: { parent: current, input } });
+        if (state !== undefined) {
+          enabled = true;
+          queue.enqueue({ state, via: { parent: current, input } });
+        }
+        attempted = undefined;
       }
-      if (!enabled) {
-        return { status: 'VIOLATION', reason: 'DEADLOCK', states: seen.size, trace: path(current) };
-      }
+      if (!enabled) return { status: 'VIOLATION', reason: 'DEADLOCK', states: queue.nodes.size, trace: path(current) };
     }
-    return { status: 'EXHAUSTIVE', states: seen.size };
+    return { status: 'EXHAUSTIVE', states: queue.nodes.size };
   } catch (error) {
-    if (!(error instanceof DunlinError)) throw error;
-    if (['TYPE', 'ARITY', 'NAME'].includes(error.code)) throw error;
-    const status = error.code === 'LIMIT' ? 'LIMIT' : 'VIOLATION';
-    const trace = path(current);
-    if (attempted) trace.push(attempted);
-    return { status, reason: status === 'LIMIT' ? error.message : error.code, states: seen.size, trace };
+    return failure(error, queue.nodes.size, current, attempted);
   }
+}
+
+function failure(error: unknown, states: number, current?: Node, attempted?: Input): Exploration {
+  if (!(error instanceof DunlinError) || ['TYPE', 'ARITY', 'NAME'].includes(error.code)) throw error;
+  const trace = path(current);
+  if (attempted) trace.push(attempted);
+  if (error.code === 'LIMIT') return { status: 'LIMIT', reason: error.message, states, trace };
+  return { status: 'VIOLATION', reason: error.code, states, trace };
 }
 
 function validateInputs(program: Program, machine: Machine, inputs: Input[]): void {
@@ -80,7 +68,7 @@ function validateInputs(program: Program, machine: Machine, inputs: Input[]): vo
   const actions = byName(machine.actions);
   for (const input of inputs) {
     validator.spend(machine, 1);
-    if (!input || typeof input.action !== 'string' || !Array.isArray(input.args)) {
+    if (!inputSchema.safeParse(input).success) {
       fail('TYPE', 'Each input needs an action name and an argument array', machine);
     }
     const action = actions.get(input.action);
@@ -99,18 +87,34 @@ function path(node?: Node): Input[] {
   return trace.toReversed();
 }
 
-// Each key is a typed, self-delimiting sequence. Only unordered values are sorted.
-// Charge nested encodings and duplicate states too, bounding both work and storage.
-class StateKeys {
+class StateQueue {
+  readonly nodes = new Map<string, Node>();
   private remaining = 8_000_000;
+  private attempts = 0;
 
-  input(input: Input): void {
-    // Count repeated arguments, which can occur many times in the returned trace.
+  constructor(
+    private readonly machine: Machine,
+    private readonly budget: number
+  ) {
+    if (!Number.isSafeInteger(budget) || budget < 1 || budget > maxStates) {
+      fail('BUDGET', `State budget must be an integer from 1 to ${maxStates}`, machine);
+    }
+  }
+
+  enqueue(node: Node): void {
+    const key = this.fields(node.state);
+    if (this.nodes.has(key)) return;
+    if (this.nodes.size >= this.budget) fail('LIMIT', 'State budget exhausted', this.machine);
+    this.nodes.set(key, node);
+  }
+
+  chargeInput(input: Input): void {
+    if (++this.attempts > maxAttempts) fail('LIMIT', 'Transition budget exhausted', this.machine);
     this.charge(input.action);
     this.value(input.args);
   }
 
-  fields(fields: Fields): string {
+  private fields(fields: Fields): string {
     const entries = Object.keys(fields)
       .toSorted()
       .map((key) => this.charge(key) + '=' + this.value(fields[key]!));
@@ -124,28 +128,18 @@ class StateKeys {
     if (Array.isArray(value)) return this.charge('[' + value.map((item) => this.value(item)).join('') + ']');
     if ('struct' in value) return this.charge('R' + value.struct + this.fields(value.fields));
     if ('tag' in value) return this.charge('V' + value.tag + this.value(value.args));
-    if ('set' in value)
-      return this.charge(
-        'U[' +
-          value.set
-            .map((item) => this.value(item))
-            .toSorted()
-            .join('') +
-          ']'
-      );
-    return this.charge(
-      'M[' +
-        value.map
-          .map((pair) => this.value(pair))
-          .toSorted()
-          .join('') +
-        ']'
-    );
+    if ('set' in value) return this.unordered('U', value.set);
+    return this.unordered('M', value.map);
+  }
+
+  private unordered(tag: 'U' | 'M', values: Value[]): string {
+    const items = values.map((item) => this.value(item)).toSorted();
+    return this.charge(tag + '[' + items.join('') + ']');
   }
 
   private charge(text: string): string {
     this.remaining -= text.length;
-    if (this.remaining < 0) fail('LIMIT', 'Encoding budget exhausted', { line: 1, column: 1 });
+    if (this.remaining < 0) fail('LIMIT', 'Encoding budget exhausted', this.machine);
     return text;
   }
 }

@@ -30,7 +30,9 @@ pub fn sell(stock: Nat, count: Nat) -> Nat
 }
 ```
 
-Use `--inspect FILE` for public declarations and contract expressions. Use `--help-topic` with `syntax`, `machines`, `collections` or `contracts`. Pass `-` as the source file to read standard input. The CLI emits one JSON object and exits unsuccessfully when `ok` is false. CLI inputs support booleans, strings, safe integers and exact integers written as `{"integer":"123"}`. Integer results always use the exact form.
+Use `--help-topic` with `functions`, `data`, `contracts`, `machines` or `edits` to get the short reference for a single task. The `syntax` and `collections` topics provide extra examples. Use `--inspect FILE` for public declarations, contracts and ordered action clauses.
+
+Pass `-` as the source file to read standard input. The CLI emits one JSON object and exits unsuccessfully when `ok` is false. CLI inputs support booleans, strings, safe integers and exact integers written as `{"integer":"123"}`. Integer results always use the exact form.
 
 ## Embed in TypeScript
 
@@ -43,7 +45,9 @@ const after = shelf.step('Shelf', before, 'order', [2n]);
 if (after) console.log(shelf.view('Shelf', after, 'sold', []));
 ```
 
-The API represents integers with bigint. Treat returned fields and input values as immutable. A rejected action returns undefined. Contract violations raise a DunlinError with a code and source position.
+The API represents integers with bigint. A rejected action returns `undefined`. Contract violations raise a `DunlinError` with a code and source position.
+
+Supply ordinary arrays and data objects. Treat inputs and returned values as immutable because nested values can be shared. When constructing a `Runtime` from a parsed program, leave the program unchanged for the lifetime of that runtime. The runtime caches type information by node identity. Build a fresh runtime after editing a copy.
 
 ## Verification limits
 

@@ -7,15 +7,16 @@ import { type Agent, agents, ask } from './agents';
 import { evaluate, type Grade } from './evaluate';
 import { prompt, type Variant, variants } from './prompts';
 import { type Task, tasks } from './tasks';
+import { transferTasks } from './transfer';
 
 const encoding = getEncoding('o200k_base');
 const settings = z.strictObject({
   agent: z.enum(['codex', 'claude', 'agy']),
   variants: z
     .string()
-    .regex(/^[A-E]+$/)
-    .default('E'),
-  split: z.enum(['dev', 'holdout']).default('dev'),
+    .regex(/^[A-J]+$/)
+    .default('J'),
+  split: z.enum(['dev', 'holdout', 'transfer']).default('dev'),
   repeat: z.coerce.number().int().positive().max(3).default(1),
   tasks: z.string().optional(),
   repairs: z.coerce.number().int().min(0).max(3).default(3),
@@ -33,14 +34,8 @@ async function run(): Promise<void> {
     },
   });
   const config = settings.parse(values);
-  const subset = config.tasks?.split(',');
-  const cases = tasks.filter(
-    (task) => task.holdout === (config.split === 'holdout') && (!subset || subset.includes(task.id))
-  );
-  if (cases.length === 0 || (subset && cases.length !== subset.length))
-    throw new Error('Unknown, repeated or out-of-split task');
-  if (cases.some((task) => task.group === 'contracts') && !Bun.which('z3')) throw new Error('Please install Z3 first');
-  const order = config.variants.split('').map((v) => z.enum(['A', 'B', 'C', 'D', 'E']).parse(v));
+  const cases = selectTasks(config);
+  const order = config.variants.split('').map((v) => z.enum(Object.keys(variants) as Variant[]).parse(v));
   if (new Set(order).size !== order.length) throw new Error('Duplicate variant');
   for (let repetition = 0; repetition < config.repeat; repetition++) {
     for (const [index, task] of cases.entries()) {
@@ -61,6 +56,18 @@ async function run(): Promise<void> {
       }
     }
   }
+}
+
+function selectTasks(config: z.infer<typeof settings>): Task[] {
+  if (config.split === 'transfer' && /[^IJ]/.test(config.variants)) throw new Error('Transfer tasks require I or J');
+  const subset = config.tasks?.split(',');
+  const pool =
+    config.split === 'transfer' ? transferTasks : tasks.filter((task) => task.holdout === (config.split === 'holdout'));
+  const cases = pool.filter((task) => !subset || subset.includes(task.id));
+  if (cases.length === 0 || (subset && cases.length !== subset.length))
+    throw new Error('Unknown, repeated or out-of-split task');
+  if (cases.some((task) => task.group === 'contracts') && !Bun.which('z3')) throw new Error('Please install Z3 first');
+  return cases;
 }
 
 async function trial(agent: Agent, variant: Variant, task: Task, repairs: number) {

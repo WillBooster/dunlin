@@ -167,6 +167,7 @@ export const functionProblems: FunctionProblem[] = [
     examples: [
       [[{ map: [] }, 'a', 0n], variant('Err', 'missing')],
       [[{ map: [['a', 0n]] }, 'a', 0n], variant('Ok', 0n)],
+      [[{ map: [['a', 2n]] }, 'a', 7n], variant('Ok', 2n)],
       [
         [
           {

@@ -1,5 +1,6 @@
 import {
   type Action,
+  type ActionClause,
   type Arm,
   type Binding,
   type Dialect,
@@ -15,10 +16,6 @@ import {
 } from './ast';
 import { lex, type Token } from './lexer';
 
-export function parse(source: string, dialect: Dialect = 'next'): Program {
-  return new Parser(lex(source), dialect).program();
-}
-
 const precedence = new Map([
   ['||', 1],
   ['&&', 2],
@@ -32,6 +29,10 @@ const precedence = new Map([
   ['-', 5],
   ['*', 6],
 ]);
+
+export function parse(source: string, dialect: Dialect = 'inline'): Program {
+  return new Parser(lex(source), dialect).program();
+}
 
 class Parser {
   private cursor = 0;
@@ -49,22 +50,14 @@ class Parser {
       this.expect('1');
       this.expect(';');
     }
+    const record = this.dotted ? 'type' : 'struct';
+    const fn = this.ts ? 'function' : 'fn';
     while (this.token.kind !== 'end') {
       const pub = this.take(this.visibility);
-      const record = this.dotted ? 'type' : 'struct';
-      const fn = this.ts ? 'function' : 'fn';
       if (this.take(record)) {
-        const name = this.named();
-        if (this.dotted) this.expect('=');
-        program.structs.push({ ...name, pub, fields: this.fields() });
-        if (this.ts) this.take(';');
+        program.structs.push(this.struct(pub));
       } else if (this.take('enum')) {
-        const name = this.named();
-        const variants = this.delimited('{', '}', () => ({
-          ...this.named(),
-          types: this.at('(') ? this.delimited('(', ')', () => this.type()) : [],
-        }));
-        program.enums.push({ ...name, pub, variants });
+        program.enums.push(this.enumeration(pub));
       } else if (this.take(fn)) {
         program.functions.push(this.fn(pub));
       } else if (this.take('machine')) {
@@ -74,6 +67,23 @@ class Parser {
       }
     }
     return program;
+  }
+
+  private struct(pub: boolean): Program['structs'][number] {
+    const name = this.named();
+    if (this.dotted) this.expect('=');
+    const fields = this.fields();
+    if (this.ts) this.take(';');
+    return { ...name, pub, fields };
+  }
+
+  private enumeration(pub: boolean): Program['enums'][number] {
+    const name = this.named();
+    const variants = this.delimited('{', '}', () => ({
+      ...this.named(),
+      types: this.at('(') ? this.delimited('(', ')', () => this.type()) : [],
+    }));
+    return { ...name, pub, variants };
   }
 
   private fn(pub: boolean): Fn {
@@ -90,19 +100,8 @@ class Parser {
   private machine(pub: boolean): Machine {
     const name = this.named();
     this.expect('{');
-    this.expect('state');
-    const state = this.fields();
-    this.expect('init');
-    const init = this.classic ? this.assignmentsBlock() : this.values();
-    const machine: Machine = {
-      ...name,
-      pub,
-      state,
-      init,
-      actions: [],
-      views: [],
-      invariants: [],
-    };
+    const { state, init } = this.state();
+    const machine: Machine = { ...name, pub, state, init, actions: [], views: [], invariants: [] };
     while (!this.take('}')) {
       if (this.take('action')) {
         machine.actions.push(this.action());
@@ -123,21 +122,55 @@ class Parser {
     return machine;
   }
 
+  private state(): Pick<Machine, 'state' | 'init'> {
+    this.expect('state');
+    if (this.dialect !== 'inline') {
+      const state = this.fields();
+      this.expect('init');
+      return { state, init: this.classic ? this.assignmentsBlock() : this.values() };
+    }
+    const init: Binding[] = [];
+    const state = this.delimited('{', '}', () => {
+      const field = this.field();
+      this.expect('=', 'Give every state field an initial value.');
+      const { name, line, column } = field;
+      init.push({ line, column, name, value: this.expression() });
+      return field;
+    });
+    if (this.at('init')) this.fail('State fields already have initial values', 'Remove the init block.');
+    return { state, init };
+  }
+
   private action(): Action {
     const name = this.named();
     const params = this.params();
     this.expect('{');
-    const requires = this.contracts('requires');
-    const lets = this.lets();
+    const clauses = this.actionClauses();
     let updates: Binding[];
-    if (this.dialect === 'next') {
-      this.expect('next');
+    if (this.dialect === 'next' || this.dialect === 'inline') {
+      this.expect('next', 'End the action with next { field: value } or next {} to keep the state unchanged.');
       updates = this.values();
     } else {
       updates = this.assignments();
     }
     this.expect('}');
-    return { ...name, params, requires, lets, updates };
+    return { ...name, params, clauses, updates };
+  }
+
+  private actionClauses(): ActionClause[] {
+    const clauses: ActionClause[] = [];
+    let allowGuard = true;
+    while (true) {
+      if (allowGuard && this.take('requires')) {
+        clauses.push({ kind: 'requires', value: this.expression() });
+      } else if (this.take(this.ts ? 'const' : 'let')) {
+        clauses.push({ kind: 'let', ...this.binding('=', true) });
+        allowGuard = this.dialect === 'inline';
+      } else {
+        return clauses;
+      }
+      this.endStatement();
+    }
   }
 
   private assignmentsBlock(): Binding[] {
@@ -179,7 +212,6 @@ class Parser {
       args.push(this.type(depth + 1));
     } while (this.take(',') && !this.at('>') && !this.at('>='));
     if (this.at('>=')) {
-      // In a compact binding such as xs:List<Nat>=[], leave '=' for the caller.
       this.tokens[this.cursor] = { ...this.token, text: '=', column: this.token.column + 1 };
     } else {
       this.expect('>');
@@ -205,9 +237,10 @@ class Parser {
     this.expect('{');
     const lets = this.lets();
     if (withReturn) this.expect('return');
+    if (this.at('}')) this.fail('Expected a value at the end of the block');
     const value = this.expression();
     if (withReturn) this.expect(';');
-    this.expect('}');
+    this.expect('}', this.at(';') ? 'Remove the semicolon after the final expression.' : undefined);
     return { ...start, kind: 'block', lets, value };
   }
 
@@ -228,7 +261,7 @@ class Parser {
   }
 
   private endStatement(): void {
-    if (!this.classic) this.expect(';');
+    if (!this.classic) this.expect(';', 'End this statement with a semicolon.');
     else if (!this.at('}') && !this.newLine()) this.fail('Expected a newline');
   }
 
@@ -272,7 +305,6 @@ class Parser {
 
   private primary(): Expr {
     const position = this.position();
-    const { text, kind } = this.token;
     if (this.take('(')) {
       const value = this.expression();
       this.expect(')');
@@ -282,44 +314,50 @@ class Parser {
       return { ...position, kind: 'list', items: this.delimited('[', ']', () => this.expression()) };
     }
     if (this.at('{')) return this.block();
-    if (this.take('if')) {
-      const condition = this.expression();
-      const then = this.block();
-      this.expect('else');
-      const otherwise = this.at('if') ? this.nested(() => this.primary()) : this.block();
-      // oxlint-disable-next-line unicorn/no-thenable -- The AST stores a branch expression, not a Promise callback.
-      return { ...position, kind: 'if', condition, then, else: otherwise };
-    }
+    if (this.take('if')) return this.conditional(position);
     if (this.take('match')) {
       const value = this.expression();
       const arms = this.delimited('{', '}', () => this.arm());
+      if (arms.length === 0) throw new DunlinError('PARSE', 'A match needs at least one arm', position);
       return { ...position, kind: 'match', value, arms };
     }
-    if (this.take('true') || this.take('false')) {
-      return { ...position, kind: 'literal', value: text === 'true' };
+    if (this.token.kind === 'word') {
+      if (this.take('true')) return { ...position, kind: 'literal', value: true };
+      if (this.take('false')) return { ...position, kind: 'literal', value: false };
+      return this.reference(position);
     }
-    if (kind === 'integer') {
-      this.cursor++;
-      return { ...position, kind: 'literal', value: BigInt(text) };
-    }
-    if (kind === 'string') {
-      let value: string;
-      try {
-        value = JSON.parse(text) as string;
-      } catch {
-        this.fail('Invalid JSON string');
-      }
-      this.cursor++;
-      return { ...position, kind: 'literal', value };
-    }
-    if (kind !== 'word') this.fail('Expected an expression');
+    const value = this.literal();
+    this.cursor++;
+    return { ...position, kind: 'literal', value };
+  }
+
+  private conditional(position: Position): Expr {
+    const condition = this.expression();
+    const then = this.block();
+    this.expect('else', 'Both branches of an if expression must produce a value.');
+    const otherwise = this.at('if') ? this.nested(() => this.primary()) : this.block();
+    // oxlint-disable-next-line unicorn/no-thenable -- The AST stores a branch expression, not a Promise callback.
+    return { ...position, kind: 'if', condition, then, else: otherwise };
+  }
+
+  private reference(position: Position): Expr {
     const name = this.qualifiedName();
     if (this.at('(')) return { ...position, kind: 'call', name, args: this.args() };
-    // A name followed by a brace can also be the condition of if or the subject of match.
     if (this.at('{') && (this.peek(1) === '..' || this.peek(1) === '}' || this.peek(2) === ':')) {
       return this.record({ ...position, name });
     }
     return { ...position, kind: 'name', name };
+  }
+
+  private literal(): bigint | string {
+    const { kind, text } = this.token;
+    if (kind === 'integer') return BigInt(text);
+    if (kind !== 'string') this.fail('Expected an expression');
+    try {
+      return JSON.parse(text) as string;
+    } catch {
+      this.fail('Invalid JSON string', 'Use JSON escapes for quotes, backslashes and control characters.');
+    }
   }
 
   private args(): Expr[] {
@@ -365,7 +403,7 @@ class Parser {
       items.push(read());
       if (this.at(close)) break;
       if (fields && ((this.classic && this.newLine()) || (this.ts && this.take(';')))) continue;
-      this.expect(',');
+      if (!this.take(',')) this.fail(`Expected "," or "${close}"`);
     }
     this.expect(close);
     return items;
@@ -405,13 +443,13 @@ class Parser {
     return true;
   }
 
-  private expect(text: string): void {
-    if (!this.take(text)) this.fail(`Expected "${text}"`);
+  private expect(text: string, hint?: string): void {
+    if (!this.take(text)) this.fail(`Expected "${text}"`, hint);
   }
 
-  private fail(message: string): never {
+  private fail(message: string, hint?: string): never {
     const found = this.token.kind === 'end' ? 'end of input' : JSON.stringify(this.token.text);
-    throw new DunlinError('PARSE', `${message}, found ${found}`, this.position());
+    throw new DunlinError('PARSE', `${message}, found ${found}`, this.position(), hint);
   }
 
   private get classic(): boolean {

@@ -1,4 +1,4 @@
-export type Dialect = 'classic' | 'rust' | 'typescript' | 'next';
+export type Dialect = 'classic' | 'rust' | 'typescript' | 'next' | 'inline';
 export interface Position {
   line: number;
   column: number;
@@ -59,10 +59,11 @@ export interface Fn extends Named {
   body: Expr;
 }
 
+export type ActionClause = ({ kind: 'let' } & Binding) | { kind: 'requires'; value: Expr };
+
 export interface Action extends Named {
   params: Field[];
-  requires: Expr[];
-  lets: Binding[];
+  clauses: ActionClause[];
   updates: Binding[];
 }
 

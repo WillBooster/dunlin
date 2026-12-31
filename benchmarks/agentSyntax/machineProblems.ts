@@ -189,6 +189,8 @@ export const machineProblems: MachineProblem[] = [
       ['go', [0n]],
       ['close', [], [3n, false], false],
       ['go', [0n], [0n, false], false],
+      ['go', [2n], [2n, false], false],
+      ['go', [1n], [1n, false], false],
     ],
   },
   {
@@ -412,6 +414,10 @@ export const machineProblems: MachineProblem[] = [
       ['ship', [2n], [3n, 0n], 3n],
       ['reserve', [3n], [3n, 3n], 0n],
       ['ship', [3n], [0n, 0n], 0n, true],
+    ],
+    alternative: [
+      ['reserve', [5n], [5n, 5n], 0n],
+      ['release', [5n], [5n, 0n], 5n],
     ],
   },
   {

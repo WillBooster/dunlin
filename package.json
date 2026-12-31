@@ -36,6 +36,7 @@
     "@types/bun": "1.5.0",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/wb": "26.0.10",
+    "@willbooster/web-tree-sitter": "63.0.0",
     "js-tiktoken": "1.0.21",
     "lefthook": "2.3.3",
     "oxlint": "1.99.0",

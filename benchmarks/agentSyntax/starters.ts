@@ -1,91 +1,16 @@
-import type { Binding, Dialect, Position } from '../../src/ast';
-import { lex } from '../../src/lexer';
+import type { Binding, Dialect, Machine, Position } from '../../src/ast';
+import { lex, type Token } from '../../src/lexer';
 import { parse } from '../../src/parser';
 
-export function editStarter(id: string, dialect: Dialect): string {
-  const template = starters[id];
-  if (!template) throw new Error(`No starter for ${id}`);
-  return renderExample(template, dialect);
+interface ExampleToken extends Token {
+  replacement: string;
 }
 
-// Render these fixed examples from next source. Use parsed binding locations to
-// distinguish assignments from field types and nested record literals.
-export function renderExample(template: string, dialect: Dialect): string {
-  if (dialect === 'next') return template;
-  const program = parse(template);
-  const tokens = lex(template);
-  const text = tokens.map((token) => token.text);
-  const locate = (p: Position) => tokens.findIndex((t) => t.line === p.line && t.column === p.column);
-  const closingBrace = (start: number) => {
-    let depth = 0;
-    for (let i = start; i < tokens.length; i++) {
-      if (tokens[i]!.text === '{') depth++;
-      if (tokens[i]!.text === '}') {
-        depth--;
-        if (depth === 0) return i;
-      }
-    }
-    throw new Error('Unclosed example block');
-  };
-
-  const classic = dialect === 'classic';
-  const ts = dialect === 'typescript';
-  const assignments = (fields: Binding[], init: boolean) => {
-    const start = locate(fields[0]!) - 1;
-    const end = closingBrace(start);
-    if (!init) {
-      text[start - 1] = '';
-      text[start] = '';
-      text[end] = '';
-      if (!classic) text[end - 1] += ';';
-    }
-    for (const [i, field] of fields.entries()) {
-      const at = locate(field);
-      text[at + 1] = ' =';
-      if (i > 0) text[at - 1] = classic ? '\n   ' : ';';
-    }
-  };
-
-  for (const machine of program.machines) {
-    if (classic) assignments(machine.init, true);
-    for (const action of machine.actions) assignments(action.updates, false);
-  }
-  if (classic || ts) {
-    for (const decl of program.structs) {
-      const name = locate(decl);
-      text[name - 1] = 'type';
-      text[name] += ' =';
-    }
-  }
-  if (ts) {
-    for (const fn of [...program.functions, ...program.machines.flatMap((m) => m.views)]) {
-      const start = locate(fn.body);
-      text[start] = '{ return';
-      text[closingBrace(start) - 1] += ';';
-    }
-  }
-  const keywords: Record<string, string> = ts
-    ? { pub: 'export', fn: 'function', '->': ':', '::': '.' }
-    : classic
-      ? { '::': '.', ';': '\n   ' }
-      : {};
-
-  // Edit each line right to left so the original source columns stay valid.
-  const lines = template.split('\n');
-  for (let i = tokens.length - 2; i >= 0; i--) {
-    const token = tokens[i]!;
-    const replacement = Object.hasOwn(keywords, token.text) ? keywords[token.text]! : text[i]!;
-    if (replacement === token.text) continue;
-    const row = token.line - 1;
-    const column = token.column - 1;
-    const line = lines[row]!;
-    const before = line.slice(0, column);
-    const after = line.slice(column + token.text.length);
-    lines[row] = (replacement === '' || replacement === ':' ? before.trimEnd() : before) + replacement + after;
-  }
-  if (classic) lines.unshift('core 1;');
-  return lines.join('\n');
-}
+const keywords: Record<Exclude<Dialect, 'next' | 'inline'>, Record<string, string>> = {
+  typescript: { pub: 'export', fn: 'function', '->': ':', '::': '.' },
+  classic: { '::': '.', ';': '\n   ' },
+  rust: {},
+};
 
 const starters: Record<string, string> = {
   shipping:
@@ -125,3 +50,103 @@ pub fn mirror(p: Point) -> Point { Point { x: p.x, y: -p.y } }`,
   terminal { cash == 0 }
 }`,
 };
+
+export function editStarter(id: string, dialect: Dialect): string {
+  const template = starters[id];
+  if (!template) throw new Error(`No starter for ${id}`);
+  return renderExample(template, dialect);
+}
+
+export function renderExample(template: string, dialect: Dialect): string {
+  if (dialect === 'next') return template;
+  const program = parse(template, 'next');
+  if (dialect === 'inline') return renderInline(template, program.machines);
+  const tokens = lex(template).map((token) => ({ ...token, replacement: token.text }));
+  const classic = dialect === 'classic';
+  for (const machine of program.machines) {
+    if (classic) renderAssignments(tokens, machine.init, 'init', classic);
+    for (const action of machine.actions) renderAssignments(tokens, action.updates, 'action', classic);
+  }
+  if (dialect !== 'rust') {
+    for (const decl of program.structs) {
+      const name = locate(tokens, decl);
+      tokens[name - 1]!.replacement = 'type';
+      tokens[name]!.replacement += ' =';
+    }
+  }
+  if (dialect === 'typescript') {
+    for (const fn of [...program.functions, ...program.machines.flatMap((machine) => machine.views)]) {
+      const start = locate(tokens, fn.body);
+      tokens[start]!.replacement = '{ return';
+      tokens[closingBrace(tokens, start) - 1]!.replacement += ';';
+    }
+  }
+  const source = applyReplacements(template, tokens, keywords[dialect]);
+  return classic ? `core 1;\n${source}` : source;
+}
+
+function renderInline(template: string, machines: Machine[]): string {
+  if (machines.length === 0) return template;
+  const tokens = lex(template);
+  const lines = template.split('\n');
+  for (const machine of machines.toReversed()) {
+    const start = tokens[locate(tokens, machine.state[0]!) - 2]!;
+    const end = tokens[closingBrace(tokens, locate(tokens, machine.init[0]!) - 1)]!;
+    const fields = machine.state.map(({ name, type }) => {
+      const value = machine.init.find((binding) => binding.name === name)?.value;
+      if (value?.kind !== 'literal') throw new Error(`Expected a literal initializer for ${machine.name}.${name}`);
+      const literal = typeof value.value === 'string' ? JSON.stringify(value.value) : value.value;
+      return `${name}: ${type} = ${literal}`;
+    });
+    const before = lines[start.line - 1]!.slice(0, start.column - 1);
+    const after = lines[end.line - 1]!.slice(end.column);
+    lines.splice(start.line - 1, end.line - start.line + 1, `${before}state { ${fields.join(', ')} }${after}`);
+  }
+  return lines.join('\n');
+}
+
+function renderAssignments(tokens: ExampleToken[], fields: Binding[], kind: 'init' | 'action', classic: boolean): void {
+  if (kind === 'action') {
+    const start = locate(tokens, fields[0]!) - 1;
+    const end = closingBrace(tokens, start);
+    tokens[start - 1]!.replacement = '';
+    tokens[start]!.replacement = '';
+    tokens[end]!.replacement = '';
+    if (!classic) tokens[end - 1]!.replacement += ';';
+  }
+  for (const [index, field] of fields.entries()) {
+    const at = locate(tokens, field);
+    tokens[at + 1]!.replacement = ' =';
+    if (index > 0) tokens[at - 1]!.replacement = classic ? '\n   ' : ';';
+  }
+}
+
+function locate(tokens: Token[], position: Position): number {
+  return tokens.findIndex((token) => token.line === position.line && token.column === position.column);
+}
+
+function closingBrace(tokens: Token[], start: number): number {
+  let depth = 0;
+  for (let i = start; i < tokens.length; i++) {
+    const symbol = tokens[i]!.text;
+    if (symbol === '{') depth++;
+    if (symbol === '}') depth--;
+    if (depth === 0) return i;
+  }
+  throw new Error('Unclosed example block');
+}
+
+function applyReplacements(template: string, tokens: ExampleToken[], words: Record<string, string>): string {
+  const lines = template.split('\n');
+  for (const token of tokens.toReversed()) {
+    const replacement = Object.hasOwn(words, token.text) ? words[token.text]! : token.replacement;
+    if (replacement === token.text) continue;
+    const row = token.line - 1;
+    const column = token.column - 1;
+    const line = lines[row]!;
+    const before = line.slice(0, column);
+    const after = line.slice(column + token.text.length);
+    lines[row] = (replacement === '' || replacement === ':' ? before.trimEnd() : before) + replacement + after;
+  }
+  return lines.join('\n');
+}

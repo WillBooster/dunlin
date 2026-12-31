@@ -6,12 +6,13 @@ pub fn sell(stock: Nat, count: Nat) -> Nat
 }
 
 pub machine Shelf {
-  state { stock: Nat, previous: Nat }
-  init { stock: 3, previous: 3 }
+  state { stock: Nat = 3, previous: Nat = 3 }
 
   action order(count: Nat) {
-    requires count > 0 && count <= stock;
-    next { stock: sell(stock, count), previous: stock }
+    requires count <= stock;
+    let remaining = sell(stock, count);
+    requires remaining < stock;
+    next { stock: remaining, previous: stock }
   }
 
   pub view sold() -> Nat { previous - stock }

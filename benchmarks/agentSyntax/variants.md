@@ -1,12 +1,27 @@
 # Syntax variants
 
-The benchmark parses four dialects into a shared syntax tree and uses one type checker and runtime. The [language guide](../../docs/language.md) describes the default `next` dialect. Each example below represents the same machine. After a tick, `previous` receives the old count in every dialect.
+The benchmark parses five dialects into a shared syntax tree and uses one type checker and runtime. The [language guide](../../docs/language.md) describes the default `inline` dialect. Each example below represents the same machine. After a tick, `previous` receives the old count in every dialect.
+
+## inline
+
+Each state field has a type and a required initial expression. Initial expressions cannot read other state fields. Actions permit `let` and `requires` in any order before the final `next` block. A binding can supply a value to a later guard.
+
+```dunlin
+pub machine Counter {
+  state { count: Nat = 0, previous: Nat = 0 }
+  action tick() {
+    let n = count + 1;
+    next { count: n, previous: count }
+  }
+  pub view read() -> Nat { count }
+}
+```
 
 ## next
 
-A single `next` block lists the fields that change. Each entry uses a colon.
+Declare the fields in `state` and supply initial expressions in `init`. A single `next` block lists the fields that change. Each entry uses a colon. In this dialect and the three below, all action guards precede local bindings.
 
-```dunlin
+```dunlin-next
 pub machine Counter {
   state { count: Nat, previous: Nat }
   init { count: 0, previous: 0 }

@@ -21,7 +21,6 @@ export function prove(program: Program): Proof[] {
 }
 
 function proveOne(fn: Fn, types: Map<Expr, Type>): Proof {
-  const target = fn.name;
   const model = new Formula(types);
   const env = new Map<string, string>();
   if (!['Nat', 'Int', 'Bool'].includes(fn.result)) throw new Error('Expected a scalar result');
@@ -42,7 +41,9 @@ function proveOne(fn: Fn, types: Map<Expr, Type>): Proof {
     const claim = model.translate(post, env, guard);
     model.bad.push(`(and ${guard} (not ${claim}))`);
   }
-  const input = `(set-option :timeout 2000)
+  return solve(
+    fn.name,
+    `(set-option :timeout 2000)
 ${model.commands.join('\n')}
 (push)
 (assert ${guard})
@@ -50,7 +51,11 @@ ${model.commands.join('\n')}
 (pop)
 (assert (or ${model.bad.join(' ')}))
 (check-sat)
-`;
+`
+  );
+}
+
+function solve(target: string, input: string): Proof {
   const response = Bun.spawnSync(['z3', '-in', '-smt2'], {
     stdin: Buffer.from(input),
     stdout: 'pipe',
@@ -115,20 +120,25 @@ class Formula {
         return this.define(smt, `(${e.op === '!' ? 'not' : '-'} ${operand})`);
       }
       case 'binary': {
-        const op = operators.get(e.op);
-        if (!op) throw new Error('Unsupported operation');
-        const a = this.translate(e.left, env, path);
-        let rightPath = path;
-        if (op === 'and') rightPath = this.define('Bool', `(and ${path} ${a})`);
-        if (op === 'or') rightPath = this.define('Bool', `(and ${path} (not ${a}))`);
-        const b = this.translate(e.right, env, rightPath);
-        if (op === '-' && type === 'Nat') this.bad.push(`(and ${path} (< ${a} ${b}))`);
-        return this.define(smt, `(${op} ${a} ${b})`);
+        return this.binary(e, env, path);
       }
       default: {
         throw new Error('Unsupported expression: ' + e.kind);
       }
     }
+  }
+
+  private binary(e: Extract<Expr, { kind: 'binary' }>, env: Map<string, string>, path: string): string {
+    const op = operators.get(e.op);
+    if (!op) throw new Error('Unsupported operation');
+    const type = this.types.get(e);
+    const a = this.translate(e.left, env, path);
+    let rightPath = path;
+    if (op === 'and') rightPath = this.define('Bool', `(and ${path} ${a})`);
+    if (op === 'or') rightPath = this.define('Bool', `(and ${path} (not ${a}))`);
+    const b = this.translate(e.right, env, rightPath);
+    if (op === '-' && type === 'Nat') this.bad.push(`(and ${path} (< ${a} ${b}))`);
+    return this.define(sort(type), `(${op} ${a} ${b})`);
   }
 
   define(type: string, value: string): string {

@@ -12,5 +12,5 @@ export function compile(source: string): Runtime {
 }
 
 export function parse(source: string): Program {
-  return parseVariant(source, 'next');
+  return parseVariant(source);
 }

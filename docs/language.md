@@ -89,12 +89,11 @@ List indices start at zero. Both `at` and `get` return an `Option` with `None` f
 
 ```dunlin
 pub machine Counter {
-  state { current: Nat, previous: Nat, limit: Nat }
-  init { current: 0, previous: 0, limit: 10 }
+  state { current: Nat = 0, previous: Nat = 0, limit: Nat = 10 }
 
   action bump(amount: Nat) {
-    requires amount > 0;
     let total = current + amount;
+    requires total > current;
     next {
       current: if total > limit { limit } else { total },
       previous: current,
@@ -107,14 +106,80 @@ pub machine Counter {
 }
 ```
 
-Declare `state` first, then give every field an initial value in `init`. Initializers cannot read the other state fields. Actions check their guards and compute all `next` values from the same input state. Omitted fields retain their values. Each field may appear at most once per update.
+Start each machine with a `state` block. Give every field a type and an initial expression. Initializers cannot read state fields.
 
-Starting from zero, `bump(3)` sets `current` to 3 and `previous` to 0. A second action `bump(8)` sets them to 10 and 3. The limit stays at 10. The terminal condition now holds, so further actions are rejected. A false action guard also rejects the action. A view reads state without changing it. The runtime exposes views declared with `pub view`.
+An action evaluates its `let` bindings and `requires` guards in source order. Each binding is visible to all later clauses and to `next`. A false guard rejects the action immediately and skips all remaining expressions. For example, put `requires stock >= cost;` before `let remaining = stock - cost;` to prevent a natural number underflow. The type checker checks every clause, including those skipped at runtime.
+
+End each action with one `next` block. All updates read the same input state. Each field may appear at most once. Omitted fields retain their values, so `next {}` accepts an action without changing state.
+
+Starting from zero, `bump(3)` sets `current` to 3 and `previous` to 0. A second action `bump(8)` sets them to 10 and 3. The limit stays at 10. The terminal condition now holds, so further actions are rejected. A view reads state without changing it. The runtime exposes views declared with `pub view`.
 
 Named invariants must hold after initialization, on input states and after every accepted action. A violation raises `INVARIANT`. A machine may omit `terminal` or supply one Boolean condition. See [Exploring a machine](exploration.md) to check a finite set of action inputs.
 
 ## Source conventions and limits
 
-Identifiers start with an ASCII letter or underscore and may also contain digits. Use `//` for line comments and `/* ... */` for block comments. Comma-separated lists allow a trailing comma. Diagnostics count lines and columns from one.
+Names are case-sensitive and match `[A-Za-z_][A-Za-z_0-9]*`. Decimal integers match `[0-9]+`, including leading zeros. A minus sign is a separate operator. A string is a double-quoted JSON string on one line.
+
+Whitespace and comments separate tokens. A `//` comment ends at the next carriage return, line feed or end of input. A `/*` comment ends at the first `*/`. Comments do not nest. Diagnostics count lines and columns from one. CR, LF and CRLF each advance one line. Columns count UTF-16 code units.
+
+Operators use the longest matching token. Inside a type annotation the closing `>` may touch an assignment sign. For example, `let xs:List<Nat>=[];` binds an empty list. In an expression, `x>=0` compares two numbers.
 
 Programs have no loops, recursive calls or I/O. Evaluation limits include 4,096 bits of integer magnitude, 256 levels of expression nesting and a budget of 100,000 units per public operation. Exceeding a limit raises `LIMIT`.
+
+### Keywords and names
+
+Keywords are contextual. The parser accepts any identifier where it expects a name, including a field after a dot. For example, `state.next` reads the field named `next` on the value named `state`. Some words have priority in specific positions.
+
+- At the start of an expression, `if` and `match` introduce expressions, and `true` and `false` are literals. Avoid these four names for values you need to reference directly.
+- At the start of a block or immediately after a local binding, `let` introduces a binding. In an action, `let` and `requires` introduce clauses and `next` introduces the updates.
+- In a postcondition, `result` names the returned value. In a pattern, `_` ignores a payload or covers the remaining cases.
+
+The type checker reserves `Bool`, `Nat`, `Int`, `String`, `List`, `Set`, `Map`, `Option`, `Result`, `Some`, `None`, `Ok` and `Err` as top-level names. Every top-level declaration needs a unique name.
+
+## Grammar
+
+Quoted text stands for literal tokens. Parentheses group alternatives. The suffixes `?` and `*` mean optional and zero or more. `items(X)` means `X ("," X)* ","?`. A sequence written as `items(X)?` may be empty.
+
+```text
+program     = ("pub"? declaration)*
+declaration = "struct" name fields
+            | "enum" name "{" items(variant)? "}"
+            | "fn" function
+            | "machine" name "{" "state" "{" items(stateField)? "}" member* "}"
+variant     = name ("(" items(type)? ")")?
+type        = name ("<" items(type) ">")?
+field       = name ":" type
+stateField  = field "=" expression
+fields      = "{" items(field)? "}"
+params      = "(" items(field)? ")"
+function    = name params "->" type requires* ensures* block
+requires    = "requires" expression ";"
+ensures     = "ensures" expression ";"
+block       = "{" binding* expression "}"
+binding     = "let" name (":" type)? "=" expression ";"
+member      = "action" name params "{" (requires | binding)* "next" values "}"
+            | "pub"? "view" function
+            | "invariant" name block
+            | "terminal" block
+values      = "{" items(entry)? "}"
+entry       = name ":" expression
+```
+
+A machine permits at most one `terminal` member. The type checker requires at least one variant per enum and checks type argument counts.
+
+```text
+expression  = unary (binaryOperator unary)*
+unary       = ("!" | "-")* primary ("." name args?)*
+primary     = integer | string | "true" | "false"
+            | "(" expression ")" | "[" items(expression)? "]"
+            | block | conditional | "match" expression "{" items(arm) "}"
+            | qualified (args | record)?
+qualified   = name ("::" name)?
+args        = "(" items(expression)? ")"
+record      = "{" items(entry)? "}"
+            | "{" (entry ",")* ".." expression ","? "}"
+conditional = "if" expression block "else" (block | conditional)
+arm         = qualified ("(" items(name)? ")")? "=>" expression
+```
+
+Use the precedence table above for `binaryOperator` and grouping. A brace after a name starts a record when the first tokens inside are `name :`, `..` or the closing brace. In `if ready { 1 } else { 0 }`, the brace starts the first branch. In `match value { Some(x) => x, None => 0 }`, it starts the arms.

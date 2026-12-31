@@ -2,25 +2,9 @@ import { expect, test } from 'bun:test';
 
 import { DunlinError } from '../../src/ast';
 import { check } from '../../src/check';
+import { compile } from '../../src/index';
 import { parse } from '../../src/parser';
-import { equal, Runtime } from '../../src/runtime';
-
-function runtime(source: string): Runtime {
-  return new Runtime(parse(source, 'next'));
-}
-
-function fails(code: string, run: () => unknown): void {
-  try {
-    run();
-  } catch (error) {
-    if (!(error instanceof DunlinError)) throw error;
-    expect(error.code).toBe(code);
-    expect(error.at.line).toBeGreaterThan(0);
-    expect(error.at.column).toBeGreaterThan(0);
-    return;
-  }
-  throw new Error(`Expected ${code}`);
-}
+import { equal } from '../../src/runtime';
 
 test('checks every declaration, expression branch and contract before evaluation', () => {
   for (const [code, source] of [
@@ -43,8 +27,26 @@ test('checks every declaration, expression branch and contract before evaluation
     fails(code, () => check(parse(source, 'next')));
 });
 
+test('a shared expression cannot erase Nat underflow checks in a second type context', () => {
+  const program = parse(`
+    fn natural() -> Nat { 0 - 1 }
+    fn signed() -> Int { 0 - 1 }
+    pub fn negative() -> Bool { natural() < 0 }
+  `);
+  program.functions[1]!.body = program.functions[0]!.body;
+  fails('TYPE', () => check(program));
+});
+
+test('list access respects length even for host properties outside the index range', () => {
+  const run = compile('pub fn read(xs: List<Nat>, index: Nat) -> Option<Nat> { xs.at(index) }');
+  const xs = [1n];
+  xs[4_294_967_296] = 2n;
+  expect(run.call('read', [xs, 0n])).toEqual({ tag: 'Some', args: [1n] });
+  expect(run.call('read', [xs, 4_294_967_296n])).toEqual({ tag: 'None', args: [] });
+});
+
 test('private calls enforce contracts, short circuiting avoids Nat underflow', () => {
-  const run = runtime(`
+  const run = compile(`
     fn dec(x: Nat) -> Nat requires x > 0; ensures result + 1 == x; { x - 1 }
     pub fn apply(x: Nat) -> Nat { dec(x) }
     pub fn wrong() -> Nat ensures result == 1; { 0 }
@@ -64,7 +66,7 @@ test('private calls enforce contracts, short circuiting avoids Nat underflow', (
 });
 
 test('plain calls prefer user functions while collection methods keep their meaning', () => {
-  const run = runtime(`
+  const run = compile(`
     pub fn add(x: Nat, y: Nat) -> Nat { x + y }
     fn size() -> Nat { 4 }
     pub fn count(xs: Set<Nat>) -> Nat { add(size(), xs.add(1).size()) }
@@ -74,7 +76,7 @@ test('plain calls prefer user functions while collection methods keep their mean
 });
 
 test('record spreads, enum payloads and Result preserve nested values', () => {
-  const run = runtime(`
+  const run = compile(`
     struct Point { x: Nat, y: Nat }
     enum Payload { Text(String), Points(List<Point>) }
     pub fn move(p: Point) -> Payload { Payload::Points([Point { x: p.x + 1, ..p }]) }
@@ -95,7 +97,7 @@ test('record spreads, enum payloads and Result preserve nested values', () => {
 });
 
 test('collections are immutable and use structural keys and unordered equality', () => {
-  const run = runtime(`
+  const run = compile(`
     pub fn lookup() -> Option<List<Nat>> {
       let m: Map<Set<String>,List<Nat>> = emptyMap();
       let key: Set<String> = emptySet().add("a").add("b").add("b");
@@ -143,8 +145,7 @@ test('collections are immutable and use structural keys and unordered equality',
 test('machine invariants cover inputs, init and simultaneous updates, with terminal rejection', () => {
   const source = `
     pub machine Pair {
-      state { x: Nat, y: Nat, label: String }
-      init { x: 1, y: 2, label: "pair" }
+      state { x: Nat = 1, y: Nat = 2, label: String = "pair" }
       invariant total { x + y == 3 }
       action swap(ok: Bool) { requires ok; let other = y; next { x: other, y: x } }
       action broken() { next { x: 0 } }
@@ -153,7 +154,7 @@ test('machine invariants cover inputs, init and simultaneous updates, with termi
       terminal { x == 2 }
     }
   `;
-  const run = runtime(source);
+  const run = compile(source);
   const state = run.init('Pair');
   expect(run.step('Pair', state, 'swap', [false])).toBeUndefined();
   fails('INVARIANT', () => run.step('Pair', state, 'broken', []));
@@ -164,11 +165,69 @@ test('machine invariants cover inputs, init and simultaneous updates, with termi
   expect(run.terminal('Pair', next)).toBe(true);
   expect(run.step('Pair', next, 'swap', [true])).toBeUndefined();
   fails('INVARIANT', () => run.terminal('Pair', { ...state, y: 1n }));
-  fails('INVARIANT', () => runtime(source.replace('x: 1', 'x: 2')).init('Pair'));
+  fails('INVARIANT', () => compile(source.replace('x: Nat = 1', 'x: Nat = 2')).init('Pair'));
+});
+
+test('actions evaluate bindings and guards in order and stop at the first rejection', () => {
+  const run = compile(`
+    pub machine Garden {
+      state { water: Nat = 4 }
+      action grow(n: Nat) {
+        let cost: Nat = n * 2;
+        requires water >= cost;
+        let remaining = water - cost;
+        requires remaining > 0;
+        next { water: remaining - 1 }
+      }
+      action unsafe() {
+        let bad = 0 - 1;
+        requires false;
+        next {}
+      }
+    }
+  `);
+  const state = run.init('Garden');
+  expect(run.step('Garden', state, 'grow', [3n])).toBeUndefined();
+  expect(run.step('Garden', state, 'grow', [2n])).toBeUndefined();
+  expect(run.step('Garden', state, 'grow', [1n])).toEqual({ water: 1n });
+  fails('UNDERFLOW', () => run.step('Garden', state, 'unsafe', []));
+  expect(state).toEqual({ water: 4n });
+});
+
+test('guards see only earlier bindings and all clauses are type checked', () => {
+  for (const [code, clauses] of [
+    ['NAME', 'requires ready; let ready = true;'],
+    ['TYPE', 'let count = 1; requires count;'],
+    ['TYPE', 'requires false; let invalid: Nat = true;'],
+    ['DUPLICATE', 'let ready = true; requires ready; let ready = false;'],
+  ] as const) {
+    fails(code, () => compile(`machine M { state {} action step() { ${clauses} next {} } }`));
+  }
+});
+
+test('inspection preserves action clause order, binding names and expressions', () => {
+  const proc = Bun.spawnSync([process.execPath, 'src/cli.ts', '--inspect', 'examples/stock.dunlin']);
+  expect(proc.exitCode).toBe(0);
+  expect(JSON.parse(proc.stdout.toString())).toMatchObject({
+    machines: [
+      {
+        actions: [
+          {
+            name: 'order',
+            clauses: [
+              { kind: 'requires', value: { op: '<=' } },
+              { kind: 'let', name: 'remaining', value: { kind: 'call', name: 'sell' } },
+              { kind: 'requires', value: { op: '<', left: { name: 'remaining' } } },
+            ],
+          },
+        ],
+      },
+    ],
+  });
 });
 
 test('bounds arithmetic, nested work and expanded results independently per call', () => {
-  const run = runtime(`
+  const run = compile(`
     pub fn square(x: Nat) -> Nat { x * x }
     ${Array.from({ length: 18 }, (_, i) => `fn f${i}() -> Nat { ${i ? `f${i - 1}() + f${i - 1}()` : '1'} }`).join('\n')}
     pub fn large() -> Nat { f17() }
@@ -179,3 +238,16 @@ test('bounds arithmetic, nested work and expanded results independently per call
   fails('LIMIT', () => run.call('repeated', ['a'.repeat(16_000)]));
   expect(run.call('square', [9n])).toBe(81n);
 });
+
+function fails(code: string, run: () => unknown): void {
+  try {
+    run();
+  } catch (error) {
+    if (!(error instanceof DunlinError)) throw error;
+    expect(error.code).toBe(code);
+    expect(error.at.line).toBeGreaterThan(0);
+    expect(error.at.column).toBeGreaterThan(0);
+    return;
+  }
+  throw new Error(`Expected ${code}`);
+}
