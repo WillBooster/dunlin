@@ -1,12 +1,12 @@
 # Agent syntax results
 
-Dunlin uses inline field initializers, a single simultaneous update and the focused guides in variant J. The [trial records](trials.jsonl) contain 972 CLI trials. Each includes every attempt's token counts and verdict. The separate subagent check below uses no CLI trials.
+Dunlin uses inline field initializers and a single simultaneous update. The [trial records](trials.jsonl) contain 972 CLI trials through variant J. Each includes every attempt's token counts and verdict. K is the live CLI reference. Its additional guidance on constructing collections is outside these measurements. The separate subagent check below uses no CLI trials.
 
-## Current guide
+## Variant J
 
 One Codex CLI answer in I put a separate update in each branch of an `if`. J shows how to put the conditional inside the single `next` block. This shortened the machine guide by six tokens. Only prompts using that topic changed. We reran all of them, including earlier successes. Each CLI passed 8 development trials, 12 follow-up trials and 2 transfer trials on its first attempt with J.
 
-To reconstruct the current results, select J for the machines topic and I for every other topic, including edits. The other prompts are byte-for-byte identical. This combines 66 new trials with 132 unchanged trials across three CLIs. All three met the first-pass and final acceptance thresholds with zero semantic errors. These are regression results after tuning. They include tasks used to choose the guide.
+To reconstruct the J results, select J for the machines topic and I for every other topic, including edits. The other prompts are byte-for-byte identical. This combines 66 new trials with 132 unchanged trials across three CLIs. All three met the first-pass and final acceptance thresholds with zero semantic errors. These are regression results after tuning. They include tasks used to choose the guide.
 
 | Split                              | First pass per CLI | Mean input tokens per success |
 | ---------------------------------- | -----------------: | ----------------------------: |

@@ -2,7 +2,7 @@ const expressions =
   'Rust expressions. Immutable let, final expression, no return, loops or recursion. Nat unsigned, Int signed, Bool, String. No mixing types. Operators + - * == != < <= > >= ! && ||.';
 const example = 'pub fn lower(a: Nat, b: Nat) -> Nat { let pick = a < b; if pick { a } else { b } }';
 
-export const topics = {
+export const examples = {
   functions: `${expressions}
 ${example}`,
   data: `Rust syntax. No return, mutation or imports. Nat unsigned, Int signed, Bool. Quoted text is String.
@@ -37,4 +37,15 @@ pub machine Meter {
 End with one next using old fields. Omitted fields persist. "Add only if positive" means requires n > 0; reject via guards. Terminal rejects all. Encode all state constraints in invariants.`,
   collections: `Collections are immutable. Use List<T> with [], .at(index), .append(x), .contains(x). Use Set<T> with emptySet(), .add(x), .remove(x), .contains(x). Use Map<K,V> with emptyMap(), .get(k), .put(k,v), .remove(k). Use .size() on strings and collections. Both .at and .get return Option<T>. Supply a type for empty values.
 pub fn first(ns: List<Nat>) -> Nat { match ns.at(0) { Some(n) => n, None => 0 } }`,
+};
+
+const constructors =
+  'List<T> [a,b], Set<T> emptySet(), Map<K,V> emptyMap(). Empty values need a type, e.g. xs: List<Nat> = [].';
+
+export const topics = {
+  ...examples,
+  data: `${examples.data}
+${constructors}`,
+  machines: `${examples.machines}
+${constructors}`,
 };

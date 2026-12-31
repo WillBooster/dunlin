@@ -1,5 +1,5 @@
 import type { Dialect } from '../../src/ast';
-import { topics } from '../../src/help';
+import { examples, topics } from '../../src/help';
 import type { Task } from './tasks';
 
 export const variants = {
@@ -13,11 +13,12 @@ export const variants = {
   H: 'inline',
   I: 'inline',
   J: 'inline',
+  K: 'inline',
 } as const;
 export type Variant = keyof typeof variants;
 
 export function prompt(task: Task, variant: Variant): string {
-  if (variant === 'F' || variant === 'G' || variant === 'H' || variant === 'I' || variant === 'J')
+  if (variant === 'F' || variant === 'G' || variant === 'H' || variant === 'I' || variant === 'J' || variant === 'K')
     return `Write Dunlin source only. No tools, explanations or Markdown.
 ${focusedGuide(task.topic, variant)}
 
@@ -31,9 +32,9 @@ Task
 ${task.prompt(dialect)}`;
 }
 
-function focusedGuide(topic: Task['topic'], variant: 'F' | 'G' | 'H' | 'I' | 'J'): string {
-  if (variant === 'J') return topics[topic];
-  if (variant === 'I' && topic !== 'machines') return topics[topic];
+function focusedGuide(topic: Task['topic'], variant: 'F' | 'G' | 'H' | 'I' | 'J' | 'K'): string {
+  if (variant === 'K') return topics[topic];
+  if (variant === 'J' || (variant === 'I' && topic !== 'machines')) return examples[topic];
   if (topic === 'machines') return machineGuides[variant];
   if (topic === 'data')
     return `${topics.functions}
@@ -43,7 +44,7 @@ pub enum Item { Empty, Full(Nat) }
 match v { Item::Empty => 0, Item::Full(n) => n }
 Option<T> has Some(x), None. Result<T,E> has Ok(x), Err(e).
 List<T> .at(i) .append(x), Set<T> .add(x) .contains(x), Map<K,V> .get(k) .put(k,v). All have .size(). Sets and maps have .remove(k). Lookups yield Option. Updates return new values.`;
-  return topics[topic];
+  return examples[topic];
 }
 
 const splitMachine = `Rust expressions, if b { x } else { y }, no return. Nat unsigned. Operators + - * == != < <= > >= ! && ||.

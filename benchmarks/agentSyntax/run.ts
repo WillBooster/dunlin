@@ -14,8 +14,8 @@ const settings = z.strictObject({
   agent: z.enum(['codex', 'claude', 'agy']),
   variants: z
     .string()
-    .regex(/^[A-J]+$/)
-    .default('J'),
+    .regex(/^[A-K]+$/)
+    .default('K'),
   split: z.enum(['dev', 'holdout', 'transfer']).default('dev'),
   repeat: z.coerce.number().int().positive().max(3).default(1),
   tasks: z.string().optional(),
@@ -59,7 +59,8 @@ async function run(): Promise<void> {
 }
 
 function selectTasks(config: z.infer<typeof settings>): Task[] {
-  if (config.split === 'transfer' && /[^IJ]/.test(config.variants)) throw new Error('Transfer tasks require I or J');
+  if (config.split === 'transfer' && /[^IJK]/.test(config.variants))
+    throw new Error('Transfer tasks require I, J or K');
   const subset = config.tasks?.split(',');
   const pool =
     config.split === 'transfer' ? transferTasks : tasks.filter((task) => task.holdout === (config.split === 'holdout'));

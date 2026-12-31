@@ -4,20 +4,21 @@ The study measures whether a shorter reference and explicit simultaneous updates
 
 The [five grammars](variants.md) produce one shared representation. The compiler exposes the inline grammar. Other dialects are internal controls. See [measurements](results.md) for the runs behind the choice.
 
-| Variant | Grammar    | Reference supplied with the task                            |
-| ------- | ---------- | ----------------------------------------------------------- |
-| A       | classic    | Long guide with examples                                    |
-| B       | classic    | Short guide                                                 |
-| C       | rust       | Short guide with assignment updates                         |
-| D       | typescript | Short guide with TypeScript-style declarations              |
-| E       | next       | Short guide with simultaneous updates                       |
-| F       | next       | One topic and a signature in the target syntax              |
-| G       | inline     | One topic with initial values in field declarations         |
-| H       | inline     | Explicit example of action rejection                        |
-| I       | inline     | Explicit record and string syntax                           |
-| J       | inline     | Current CLI topic with a conditional value inside an update |
+| Variant | Grammar    | Reference supplied with the task                    |
+| ------- | ---------- | --------------------------------------------------- |
+| A       | classic    | Long guide with examples                            |
+| B       | classic    | Short guide                                         |
+| C       | rust       | Short guide with assignment updates                 |
+| D       | typescript | Short guide with TypeScript-style declarations      |
+| E       | next       | Short guide with simultaneous updates               |
+| F       | next       | One topic and a signature in the target syntax      |
+| G       | inline     | One topic with initial values in field declarations |
+| H       | inline     | Explicit example of action rejection                |
+| I       | inline     | Explicit record and string syntax                   |
+| J       | inline     | Conditional value inside an update                  |
+| K       | inline     | Live CLI topics, including collection constructors  |
 
-For J, choose the topic from the task type before generating source. Use `edits` for corrections, `machines` for stateful behavior, `contracts` for proof tasks, `data` for compound values and `functions` for the remaining calculations. For example, use the `guide` value from `bun run dunlinc --help-topic data` and include the requested signature with `->` before its result. Each CLI topic is shorter than 300 tokens.
+For K, choose the topic from the task type before generating source. Use `edits` for corrections, `machines` for stateful behavior, `contracts` for proof tasks, `data` for compound values and `functions` for the remaining calculations. For example, use the `guide` value from `bun run dunlinc --help-topic data` and include the requested signature with `->` before its result. Each CLI topic is shorter than 300 tokens.
 
 ## Run
 
@@ -29,7 +30,7 @@ bun run experiment --agent claude --variants AJ --split holdout --repeat 3
 bun run experiment --agent agy --split transfer
 ```
 
-Omit `--tasks` for every task in a split. Use `--split dev` for the 24 development tasks. Reserve `--split holdout` for the last two tasks in each of the six groups. The six independent `transfer` tasks support I and J. Use three repetitions for a full run. The runner rotates candidate order between tasks and repetitions. Keep CLI versions, model choices and reasoning effort fixed within each run.
+Omit `--tasks` for every task in a split. Use `--split dev` for the 24 development tasks. Reserve `--split holdout` for the last two tasks in each of the six groups. The six independent `transfer` tasks support I, J and K. Use three repetitions for a full run. The runner rotates candidate order between tasks and repetitions. Keep CLI versions, model choices and reasoning effort fixed within each run.
 
 Save stdout as JSON Lines. To aggregate records without invoking any agent, run the following command. Combining separate runs with the same agent, model, variant, split, task and repetition produces a duplicate trial error.
 

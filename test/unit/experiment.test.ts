@@ -21,7 +21,7 @@ test('focused references fit the prompt budget and present native signatures', (
   const encoding = getEncoding('o200k_base');
   for (const guide of Object.values(topics)) expect(encoding.encode(guide).length).toBeLessThan(300);
   for (const task of tasks) {
-    const source = prompt(task, 'J');
+    const source = prompt(task, 'K');
     expect(source).toContain(topics[task.topic]);
     expect(source).toContain(') -> ');
     expect(source).not.toContain('): ');

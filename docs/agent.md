@@ -18,7 +18,7 @@ Construct `Pair { x: 1, y: 2 }`. Use `if b { x } else { y }` and `match v { Empt
 
 Types include `Nat` (unsigned), `Int` (signed), `Bool`, `Option<T>` (`Some(x)`, `None`), `Result<T,E>` (`Ok(x)`, `Err(e)`). No mixing numeric types. Operators include `+ - * == != < <= > >= ! && ||`. No loops, mutation or recursion.
 
-`List<T>` supports `.at(i)` and `.append(x)`. `Set<T>` supports `.add(x)`, `.remove(x)` and `.contains(x)`. `Map<K,V>` supports `.get(k)`, `.put(k,v)` and `.remove(k)`. Lookups yield `Option`. All support `.size()`. Updates return new values.
+Create `List<T>` with `[a,b]`, `Set<T>` with `emptySet()`, `Map<K,V>` with `emptyMap()`. Empty values need a type, e.g. `let xs: List<Nat> = [];`. Use list `.at(i)`, `.append(x)`, set `.add(x)`, `.contains(x)`, map `.get(k)`, `.put(k,v)`. Lookups yield `Option`. Updates return new values.
 
 ```dunlin
 pub machine Meter {
@@ -36,4 +36,4 @@ pub machine Meter {
 
 Use bare fields. Evaluate `let` and `requires` in order. A false guard rejects the action. One `next` reads old values. Omitted fields persist. Terminal states reject all actions.
 
-Check with `bun run dunlinc --check FILE`. Get just one example with `--help-topic machines`.
+Check with `bun run dunlinc --check FILE`. See `--help-topic collections`.
