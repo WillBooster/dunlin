@@ -22,7 +22,7 @@ Keywords are contextual. The parser accepts any identifier where it expects a na
 - At the start of a block or immediately after a local binding, `let` introduces a binding. In an action, `let` and `requires` introduce clauses and `next` introduces the updates.
 - In a postcondition, `result` names the returned value. In a pattern, `_` ignores a payload or covers the remaining cases.
 
-The type checker reserves `Bool`, `Nat`, `Int`, `String`, `List`, `Set`, `Map`, `Option`, `Result`, `Some`, `None`, `Ok` and `Err` as top-level names. Every top-level declaration needs a unique name.
+The type checker reserves `Bool`, `Nat`, `Int`, `String`, `List`, `Set`, `Map`, `Option`, `Result`, `Some`, `None`, `Ok` and `Err` as top-level names. Every top-level declaration needs a unique name. Unlike Rust, a local binding cannot shadow a visible parameter, state field or earlier binding.
 
 ## Functions
 
