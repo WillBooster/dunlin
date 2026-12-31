@@ -100,9 +100,15 @@ test('rejects weak postconditions and uses proof for unsampled inputs', () => {
 });
 
 test('checks conditional ride access and bounds on both floors', () => {
-  expect(grade('lift', solutions.lift.replace('key || to != 4', 'true')).verdict).toBe('behavior');
-  expect(grade('lift', solutions.lift.replace('key || to != 4', 'to < 3 || key')).verdict).toBe('behavior');
-  expect(grade('lift', solutions.lift.replace('key || to != 4', 'key == (to == 4)')).verdict).toBe('behavior');
+  for (const guard of [
+    'true',
+    'to < 3 || key',
+    'key == (to == 4)',
+    'key || (to != 2 && to != 4)',
+    '(to != 4 || key) && (!key || to == 2 || to == 4)',
+  ]) {
+    expect(grade('lift', solutions.lift.replace('key || to != 4', guard)).verdict).toBe('behavior');
+  }
   expect(grade('lift', solutions.lift.replace('previous <= 4', 'true')).verdict).toBe('behavior');
 });
 

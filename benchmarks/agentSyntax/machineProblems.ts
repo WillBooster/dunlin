@@ -125,11 +125,13 @@ export const machineProblems: MachineProblem[] = [
       ['run', [true, 1n], [4n, 3n, false], true, true],
       ['run', [false, 1n]],
     ],
-    alternative: [
-      ['run', [true, 1n], [1n, 0n, false], true],
-      ['run', [false, 2n], [1n, 2n, true], false],
-      ['run', [true, 1n], [2n, 2n, false], false],
-      ['run', [false, 2n], [2n, 4n, true], false, true],
+    alternatives: [
+      [
+        ['run', [true, 1n], [1n, 0n, false], true],
+        ['run', [false, 2n], [1n, 2n, true], false],
+        ['run', [true, 1n], [2n, 2n, false], false],
+        ['run', [false, 2n], [2n, 4n, true], false, true],
+      ],
     ],
   },
   {
@@ -154,12 +156,14 @@ export const machineProblems: MachineProblem[] = [
       ['guess', [42n], [1n, true], 2n, true],
       ['clear', []],
     ],
-    alternative: [
-      ['guess', [43n], [1n, false], 2n],
-      ['guess', [43n], [2n, false], 1n],
-      ['guess', [43n], [3n, false], 0n, true],
-      ['guess', [42n]],
-      ['clear', []],
+    alternatives: [
+      [
+        ['guess', [43n], [1n, false], 2n],
+        ['guess', [43n], [2n, false], 1n],
+        ['guess', [43n], [3n, false], 0n, true],
+        ['guess', [42n]],
+        ['clear', []],
+      ],
     ],
   },
   {
@@ -220,10 +224,12 @@ export const machineProblems: MachineProblem[] = [
       ['pay', [], [3n, true, true], 13n, true],
       ['pay', []],
     ],
-    alternative: [
-      ['addItem', [], [1n, false, false], 5n],
-      ['pay', [], [1n, false, true], 5n, true],
-      ['addItem', []],
+    alternatives: [
+      [
+        ['addItem', [], [1n, false, false], 5n],
+        ['pay', [], [1n, false, true], 5n, true],
+        ['addItem', []],
+      ],
     ],
   },
   {
@@ -252,11 +258,13 @@ export const machineProblems: MachineProblem[] = [
       ['close', [], [2n, 2n, true], false, true],
       ['vote', [true]],
     ],
-    alternative: [
-      ['vote', [true], [1n, 0n, false], true],
-      ['vote', [true], [2n, 0n, false], true],
-      ['close', [], [2n, 0n, true], true, true],
-      ['vote', [false]],
+    alternatives: [
+      [
+        ['vote', [true], [1n, 0n, false], true],
+        ['vote', [true], [2n, 0n, false], true],
+        ['close', [], [2n, 0n, true], true, true],
+        ['vote', [false]],
+      ],
     ],
   },
   {
@@ -321,9 +329,11 @@ export const machineProblems: MachineProblem[] = [
       ['sell', [], [10n, 'B', true], 'B', true],
       ['bid', ['C', 11n]],
     ],
-    alternative: [
-      ['bid', ['Z', 27n], [27n, 'Z', false], ''],
-      ['sell', [], [27n, 'Z', true], 'Z', true],
+    alternatives: [
+      [
+        ['bid', ['Z', 27n], [27n, 'Z', false], ''],
+        ['sell', [], [27n, 'Z', true], 'Z', true],
+      ],
     ],
   },
   {
@@ -354,10 +364,12 @@ export const machineProblems: MachineProblem[] = [
       ['day', [], [0n, 3n, false], true, true],
       ['cover', []],
     ],
-    alternative: [
-      ['cover', [], [1n, 0n, true], false],
-      ['day', [], [0n, 1n, true], true],
-      ['day', []],
+    alternatives: [
+      [
+        ['cover', [], [1n, 0n, true], false],
+        ['day', [], [0n, 1n, true], true],
+        ['day', []],
+      ],
     ],
   },
   {
@@ -415,9 +427,11 @@ export const machineProblems: MachineProblem[] = [
       ['reserve', [3n], [3n, 3n], 0n],
       ['ship', [3n], [0n, 0n], 0n, true],
     ],
-    alternative: [
-      ['reserve', [5n], [5n, 5n], 0n],
-      ['release', [5n], [5n, 0n], 5n],
+    alternatives: [
+      [
+        ['reserve', [5n], [5n, 5n], 0n],
+        ['release', [5n], [5n, 0n], 5n],
+      ],
     ],
   },
   {

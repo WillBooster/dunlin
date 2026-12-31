@@ -1,5 +1,5 @@
 import type { Struct, Variant } from '../../src/values';
-import { type FunctionProblem, grader, type MachineProblem, type Task } from './tasks';
+import { type FunctionProblem, grader, type MachineProblem, type Task, type Transition } from './tasks';
 
 const none: Variant = { tag: 'None', args: [] };
 const timesheet = {
@@ -106,17 +106,27 @@ const machines: MachineProblem[] = [
       ['ride', [0n, true]],
       ['ride', [5n, true]],
       ['ride', [4n, false]],
-      ['ride', [2n, true], [2n, 0n, 1n], 2n],
+      ['ride', [2n, false], [2n, 0n, 1n], 2n],
       ['ride', [2n, false]],
       ['ride', [4n, true], [4n, 2n, 2n], 2n],
       ['ride', [1n, false], [1n, 4n, 3n], 3n, true],
       ['ride', [3n, true]],
     ],
-    alternative: [
-      ['ride', [3n, false], [3n, 0n, 1n], 3n],
-      ['ride', [4n, false]],
-      ['ride', [0n, false], [0n, 3n, 2n], 3n],
-      ['ride', [4n, true], [4n, 0n, 3n], 4n, true],
+    alternatives: [
+      [
+        ['ride', [3n, true], [3n, 0n, 1n], 3n],
+        ['ride', [4n, false]],
+        ['ride', [0n, false], [0n, 3n, 2n], 3n],
+        ['ride', [4n, true], [4n, 0n, 3n], 4n, true],
+      ],
+      ...unrestrictedRides(false),
+      ...unrestrictedRides(true),
+      [
+        ['ride', [5n, false]],
+        ['ride', [4n, false]],
+        ['ride', [4n, true], [4n, 0n, 1n], 4n],
+        ['ride', [4n, true]],
+      ],
     ],
   },
   {
@@ -146,12 +156,14 @@ const machines: MachineProblem[] = [
       ['close', [], [0n, 10n, true], 8n, true],
       ['submit', [1n]],
     ],
-    alternative: [
-      ['submit', [9n]],
-      ['submit', [1n], [1n, 0n, false], 7n],
-      ['close', []],
-      ['print', [], [0n, 1n, false], 8n],
-      ['close', [], [0n, 1n, true], 8n, true],
+    alternatives: [
+      [
+        ['submit', [9n]],
+        ['submit', [1n], [1n, 0n, false], 7n],
+        ['close', []],
+        ['print', [], [0n, 1n, false], 8n],
+        ['close', [], [0n, 1n, true], 8n, true],
+      ],
     ],
   },
 ];
@@ -173,6 +185,14 @@ function transferTask(problem: FunctionProblem | MachineProblem): Task {
     nativePrompt: prompt,
     grade: grader(problem),
   };
+}
+
+function unrestrictedRides(key: boolean): Transition[][] {
+  return [1n, 2n, 3n].map((floor) => [
+    ['ride', [floor, key], [floor, 0n, 1n], floor],
+    ['ride', [floor, key]],
+    ['ride', [0n, key], [0n, floor, 2n], floor],
+  ]);
 }
 
 function shift(hours: bigint, paid: boolean): Struct {

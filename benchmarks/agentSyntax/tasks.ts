@@ -27,7 +27,7 @@ export interface FunctionProblem {
 
 type Scalar = bigint | boolean | string;
 // State columns follow initial's key order. Omitted output means rejection.
-type Transition =
+export type Transition =
   | [action: string, args: Scalar[]]
   | [action: string, args: Scalar[], state: Scalar[], view: Scalar, terminal?: boolean];
 
@@ -42,7 +42,7 @@ export interface MachineProblem {
   description: string;
   invalid: Scalar[][];
   trace: Transition[];
-  alternative?: Transition[];
+  alternatives?: Transition[][];
 }
 
 const holdouts = new Set([
@@ -168,8 +168,9 @@ function gradeMachine(problem: MachineProblem, program: Program, runtime: Runtim
   for (const invalid of problem.invalid) {
     if (!failsWith('INVARIANT', () => runtime.terminal(problem.name, stateFromColumns(problem, invalid)))) return false;
   }
-  if (!gradeTrace(problem, runtime, view.name, problem.trace)) return false;
-  return !problem.alternative || gradeTrace(problem, runtime, view.name, problem.alternative);
+  return [problem.trace, ...(problem.alternatives ?? [])].every((trace) =>
+    gradeTrace(problem, runtime, view.name, trace)
+  );
 }
 
 function matchesStateFields(problem: MachineProblem, fields: Field[]): boolean {
