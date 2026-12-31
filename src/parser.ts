@@ -132,12 +132,12 @@ class Parser {
     const init: Binding[] = [];
     const state = this.delimited('{', '}', () => {
       const field = this.field();
-      this.expect('=', 'Give every state field an initial value.');
+      this.expect('=', 'Give every state field an initial value.', 'machines');
       const { name, line, column } = field;
       init.push({ line, column, name, value: this.expression() });
       return field;
     });
-    if (this.at('init')) this.fail('State fields already have initial values', 'Remove the init block.');
+    if (this.at('init')) this.fail('State fields already have initial values', 'Remove the init block.', 'machines');
     return { state, init };
   }
 
@@ -148,7 +148,11 @@ class Parser {
     const clauses = this.actionClauses();
     let updates: Binding[];
     if (this.dialect === 'next' || this.dialect === 'inline') {
-      this.expect('next', 'End the action with next { field: value } or next {} to keep the state unchanged.');
+      this.expect(
+        'next',
+        'End the action with next { field: value } or next {} to keep the state unchanged.',
+        'machines.next'
+      );
       updates = this.values();
     } else {
       updates = this.assignments();
@@ -443,13 +447,13 @@ class Parser {
     return true;
   }
 
-  private expect(text: string, hint?: string): void {
-    if (!this.take(text)) this.fail(`Expected "${text}"`, hint);
+  private expect(text: string, hint?: string, topic?: string): void {
+    if (!this.take(text)) this.fail(`Expected "${text}"`, hint, topic);
   }
 
-  private fail(message: string, hint?: string): never {
+  private fail(message: string, hint?: string, topic?: string): never {
     const found = this.token.kind === 'end' ? 'end of input' : JSON.stringify(this.token.text);
-    throw new DunlinError('PARSE', `${message}, found ${found}`, this.position(), hint);
+    throw new DunlinError('PARSE', `${message}, found ${found}`, this.position(), hint, topic);
   }
 
   private get classic(): boolean {

@@ -143,7 +143,10 @@ class Checker {
     if (++this.depth > 256) fail('LIMIT', 'Expression nesting exceeds 256 levels', e);
     const type = this.infer(e, env, expected);
     this.depth--;
-    if (expected && type !== expected) fail('TYPE', `Expected ${expected}, got ${type}`, e);
+    if (expected && type !== expected) {
+      const mixed = (expected === 'Int' && type === 'Nat') || (expected === 'Nat' && type === 'Int');
+      fail('TYPE', `Expected ${expected}, got ${type}`, e, mixed ? 'types.numeric' : 'types');
+    }
     const prior = this.types.get(e);
     if (prior && type !== prior) fail('TYPE', `Shared expression has conflicting types ${prior} and ${type}`, e);
     this.types.set(e, type);
@@ -238,7 +241,7 @@ class Checker {
   private list(e: Node<'list'>, env: Scope, expected?: Type): Type {
     let element = expected?.startsWith('List<') ? splitType(expected)[1][0] : undefined;
     for (const item of e.items) element = this.expr(item, env, element);
-    if (!element) fail('TYPE', 'An empty list needs an expected List type', e);
+    if (!element) fail('TYPE', 'An empty list needs an expected List type', e, 'collections');
     return `List<${element}>`;
   }
 
@@ -312,14 +315,14 @@ class Checker {
     const empty = emptyTypes.get(name);
     if (empty) {
       arity(name, args.length, 0, e);
-      if (!expected?.startsWith(`${empty}<`)) fail('TYPE', `${name} needs an expected ${empty} type`, e);
+      if (!expected?.startsWith(`${empty}<`)) fail('TYPE', `${name} needs an expected ${empty} type`, e, 'collections');
       return expected;
     }
     arity(name, args.length, name === 'size' ? 1 : name === 'put' ? 3 : 2, e);
     const update = ['append', 'add', 'put', 'remove'].includes(name);
     const type = this.expr(args[0]!, env, update ? expected : undefined);
     const [kind, [key, value]] = splitType(type);
-    if (!receivers.get(name)?.includes(kind)) fail('TYPE', `Cannot apply ${name} to ${type}`, e);
+    if (!receivers.get(name)?.includes(kind)) fail('TYPE', `Cannot apply ${name} to ${type}`, e, 'collections');
     if (name === 'size') return 'Nat';
     this.expr(args[1]!, env, name === 'at' ? 'Nat' : key);
     if (name === 'at') return `Option<${key}>`;

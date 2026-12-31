@@ -5,7 +5,13 @@
 
 Dunlin lets coding agents describe pure calculations and state transitions. The same checked program runs in Bun, feeds a bounded state explorer and supplies arithmetic contracts to a theorem prover.
 
-Start with the [agent reference](docs/agent.md). The [language guide](docs/language.md) explains the grammar, and the [exploration guide](docs/exploration.md) shows how to replay a failing transition.
+For a checkout, run `bun run dunlinc docs`. With the binary on PATH, a project's agent instructions can be one line.
+
+> Use `dunlinc docs` to learn Dunlin.
+
+The command returns a short index. Pick a topic such as `dunlinc docs machines`, or jump directly to `dunlinc docs machines.next`. The `guide` field contains just that page and links to its details. A compiler diagnostic's `docs` field suggests a command to run. For example, mixing signed and unsigned integers points to `dunlinc docs types.numeric`.
+
+The CLI embeds the [language guide](docs/language.md) and [exploration guide](docs/exploration.md) for offline use. The [compact reference](docs/agent.md) fits in a single prompt.
 
 ## Run a program
 
@@ -30,7 +36,7 @@ pub fn sell(stock: Nat, count: Nat) -> Nat
 }
 ```
 
-Use `--help-topic` with `functions`, `data`, `contracts`, `machines` or `edits` to get the short reference for a single task. The `syntax` and `collections` topics provide extra examples. Use `--inspect FILE` for public declarations, contracts and ordered action clauses.
+Use `--inspect FILE` for public declarations, contracts and ordered action clauses. The short `--help-topic` references remain available for the [syntax study](benchmarks/agentSyntax/README.md).
 
 Pass `-` as the source file to read standard input. The CLI emits one JSON object and exits unsuccessfully when `ok` is false. CLI inputs support booleans, strings, safe integers and exact integers written as `{"integer":"123"}`. Integer results always use the exact form.
 

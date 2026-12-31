@@ -1,0 +1,70 @@
+import { expect, test } from 'bun:test';
+import { tmpdir } from 'node:os';
+import { resolve } from 'node:path';
+
+import { z } from 'zod';
+
+import { docs, docsIndex } from '../../src/docs';
+import { topics } from '../../src/help';
+
+const response = z.object({
+  ok: z.boolean(),
+  guide: z.string().optional(),
+  docs: z.string().optional(),
+  usage: z.string().optional(),
+  diagnostics: z.array(z.object({ code: z.string(), docs: z.string(), hint: z.string().optional() })).optional(),
+});
+
+test('finds a topic without dumping the reference or depending on the working directory', () => {
+  expect(cli(['--help']).usage).toContain('dunlinc docs [TOPIC]');
+  expect(cli(['docs']).guide).toBe(docsIndex);
+  expect(cli(['docs', 'machines']).guide).toContain('dunlinc docs machines.next');
+  expect(cli(['docs', 'machines.next']).guide).toBe(docs.get('machines.next'));
+  expect(cli(['--help-topic', 'machines']).guide).toBe(topics.machines);
+});
+
+test('invalid lookups lead to a valid parent or the index', () => {
+  for (const [argv, command] of [
+    [['machines.foo'], 'dunlinc docs machines'],
+    [['machines', 'next'], 'dunlinc docs'],
+    [['constructor'], 'dunlinc docs'],
+    [[''], 'dunlinc docs'],
+  ] as const) {
+    expect(cli(['docs', ...argv], 1).diagnostics).toEqual([{ code: 'INPUT', docs: command }]);
+  }
+});
+
+test('compiler errors identify a topic that the CLI can open', () => {
+  for (const [source, code, topic] of [
+    ['fn f(x: Int) -> Nat { x }', 'TYPE', 'types.numeric'],
+    ['fn f() -> Nat { let x = []; 0 }', 'TYPE', 'collections'],
+    ['fn f(v: Option<Nat>) -> Nat { match v { None => 0 } }', 'MATCH', 'data.match'],
+    ['machine M { state {} action a() {} }', 'PARSE', 'machines.next'],
+    ['fn f() -> Bool { true;', 'PARSE', 'syntax'],
+  ] as const) {
+    const diagnostic = cli(['--check', '-'], 1, source).diagnostics?.[0];
+    expect(diagnostic).toMatchObject({ code, docs: `dunlinc docs ${topic}` });
+    expect(cli(['docs', topic]).guide).toBeTruthy();
+  }
+});
+
+test('failed verification points to report interpretation and failures during execution to the broken contract', () => {
+  const domain = resolve(import.meta.dir, '../../examples/orders.json');
+  const source = 'pub machine Shelf { state {} action order(n: Nat) { requires false; next {} } }';
+  expect(cli(['--verify', '-', domain], 1, source).docs).toBe('dunlinc docs verification.report');
+  const fn = 'pub fn f(n: Nat) -> Nat requires n > 0; { n }';
+  expect(cli(['--call', '-', 'f', '[0]'], 1, fn).diagnostics).toEqual([
+    { code: 'PRECONDITION', docs: 'dunlinc docs contracts' },
+  ]);
+});
+
+function cli(args: string[], status = 0, input = ''): z.infer<typeof response> {
+  const result = Bun.spawnSync([process.execPath, resolve(import.meta.dir, '../../src/cli.ts'), ...args], {
+    cwd: tmpdir(),
+    stdin: Buffer.from(input),
+  });
+  expect(result.exitCode).toBe(status);
+  const message = response.parse(JSON.parse(result.stdout.toString()));
+  expect(message.ok).toBe(status === 0);
+  return message;
+}

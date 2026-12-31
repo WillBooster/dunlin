@@ -1,7 +1,7 @@
 import { DunlinError, type Named, type Position, type Program, type Type } from './ast';
 
-export function fail(code: string, message: string, at: Position): never {
-  throw new DunlinError(code, message, { line: at.line, column: at.column });
+export function fail(code: string, message: string, at: Position, topic?: string): never {
+  throw new DunlinError(code, message, { line: at.line, column: at.column }, undefined, topic);
 }
 
 export function byName<T extends Named>(items: T[]): Map<string, T> {

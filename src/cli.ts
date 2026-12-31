@@ -18,29 +18,44 @@ const domain = z.strictObject({
   inputs: z.array(z.strictObject({ action: z.string(), args: argsSchema })),
   budget: z.int().positive().optional(),
 });
-const usage = `dunlinc --check|--inspect|--prove FILE
+const usage = `dunlinc docs [TOPIC]  Start here. Pick one topic.
+dunlinc --check|--inspect|--prove FILE
 dunlinc --verify FILE DOMAIN.json
 dunlinc --call FILE FUNCTION JSON_ARRAY
-dunlinc --help-topic ${Object.keys(topics).join('|')}
-All command results use JSON.`;
+dunlinc --help-topic TOPIC (legacy)
+Use - for stdin. Results are JSON.`;
+
+const references = new Map([
+  ['PARSE', 'syntax'],
+  ['TYPE', 'types'],
+  ['UNDERFLOW', 'types.numeric'],
+  ['PRECONDITION', 'contracts'],
+  ['POSTCONDITION', 'contracts'],
+  ['INVARIANT', 'machines.invariants'],
+  ['MATCH', 'data.match'],
+  ['ARITY', 'functions'],
+  ['RECURSION', 'functions'],
+  ['DUPLICATE', 'syntax.names'],
+  ['LIMIT', 'syntax.limits'],
+  ['BUDGET', 'verification'],
+]);
 
 async function main(argv: string[]): Promise<void> {
   const [mode, file, extra, args] = argv;
   if (mode === '--help' || !mode) return output({ ok: true, usage });
+  if (mode === 'docs') return readDocs(file, extra);
   if (mode === '--help-topic')
     return output({ ok: true, guide: topics[z.enum(Object.keys(topics) as (keyof typeof topics)[]).parse(file)] });
-  const count = mode === '--verify' ? 3 : mode === '--call' ? 4 : 2;
-  if (!file || argv.length !== count || !['--check', '--inspect', '--prove', '--call', '--verify'].includes(mode))
-    throw new Error(usage);
+  requireInput(mode, file, argv.length);
   const program = parse(await (file === '-' ? Bun.stdin : Bun.file(file)).text());
   if (mode === '--prove') {
     const proofs = prove(program);
-    return output({ ok: proofs.length > 0 && proofs.every((p) => p.status === 'PROVED'), proofs });
+    return verification(proofs.length > 0 && proofs.every((p) => p.status === 'PROVED'), { proofs }, 'contracts.proof');
   }
   if (mode === '--verify') {
     const config = domain.parse(await Bun.file(extra!).json());
     const report = explore(program, config.machine, config.inputs, config.budget);
-    return output({ ok: report.status === 'EXHAUSTIVE', report });
+    return verification(report.status === 'EXHAUSTIVE', { report }, 'verification.report');
   }
   if (mode === '--call') {
     const result = new Runtime(program).call(extra!, argsSchema.parse(JSON.parse(args!)));
@@ -70,6 +85,32 @@ async function main(argv: string[]): Promise<void> {
   });
 }
 
+function requireInput(mode: string, file: string | undefined, length: number): asserts file is string {
+  const count = mode === '--verify' ? 3 : mode === '--call' ? 4 : 2;
+  if (!file || length !== count || !['--check', '--inspect', '--prove', '--call', '--verify'].includes(mode))
+    throw new Error(usage);
+}
+
+function verification(ok: boolean, result: object, topic: string): void {
+  output({ ok, ...result, docs: ok ? undefined : `dunlinc docs ${topic}` });
+}
+
+async function readDocs(topic?: string, extra?: string): Promise<void> {
+  const { docs, docsIndex } = await import('./docs');
+  const guide = topic === undefined ? docsIndex : docs.get(topic);
+  if (extra !== undefined || !guide) {
+    const parent = topic?.split('.')[0];
+    const command = extra === undefined && parent && docs.has(parent) ? `dunlinc docs ${parent}` : 'dunlinc docs';
+    return output({
+      ok: false,
+      diagnostics: [
+        { code: 'INPUT', message: extra === undefined ? 'Unknown topic' : 'Expected one topic', docs: command },
+      ],
+    });
+  }
+  output({ ok: true, guide });
+}
+
 function output(data: { ok: boolean; [key: string]: unknown }): void {
   console.log(JSON.stringify(data, (_, v: unknown) => (typeof v === 'bigint' ? { integer: String(v) } : v)));
   if (!data.ok) process.exitCode = 1;
@@ -80,10 +121,22 @@ try {
 } catch (error) {
   if (error instanceof DunlinError) {
     const { line, column } = error.at;
-    output({ ok: false, diagnostics: [{ code: error.code, line, column, message: error.message, hint: error.hint }] });
+    const topic = error.topic ?? references.get(error.code) ?? 'diagnostics';
+    output({
+      ok: false,
+      diagnostics: [
+        { code: error.code, line, column, message: error.message, hint: error.hint, docs: `dunlinc docs ${topic}` },
+      ],
+    });
   } else
     output({
       ok: false,
-      diagnostics: [{ code: 'INPUT', message: error instanceof Error ? error.message : String(error) }],
+      diagnostics: [
+        {
+          code: 'INPUT',
+          message: error instanceof Error ? error.message : String(error),
+          docs: Bun.argv[2] === '--verify' ? 'dunlinc docs verification' : 'dunlinc docs',
+        },
+      ],
     });
 }
