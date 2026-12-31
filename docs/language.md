@@ -2,6 +2,12 @@
 
 A program declares functions, structs, enums and machines. Put `pub` before a declaration to expose it. Functions compute values. Machines describe how actions transform state.
 
+## Using Rust as a reference
+
+Use Rust syntax for `pub fn` signatures, immutable `let` bindings and the final expression of a block. The same conventions apply to `if` and `else` expressions, `match` arms, struct literals with `..base` and enum paths such as `Change::Keep`. Line and block comments use Rust delimiters. Block comments end at the first closing delimiter.
+
+Dunlin has its own type and evaluation rules. Integers are `Nat` or `Int`. Quoted text has type `String`. Create empty collections with `[]`, `emptySet()` or `emptyMap()` in a typed context. There is no ownership syntax, `return`, `mut`, loop or recursion. Contracts (`requires`, `ensures`) and machines with simultaneous updates are Dunlin constructs.
+
 ## Functions and contracts
 
 ```dunlin
