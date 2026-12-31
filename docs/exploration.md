@@ -6,8 +6,7 @@ Save this program as `counter.dunlin`.
 
 ```dunlin
 pub machine Counter {
-  state { n: Nat }
-  init { n: 0 }
+  state { n: Nat = 0 }
   action bump(amount: Nat) {
     requires amount > 0;
     next { n: n + amount }

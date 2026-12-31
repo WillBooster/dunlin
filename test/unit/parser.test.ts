@@ -6,19 +6,8 @@ import { Runtime } from '../../src/runtime';
 import { codeSamples } from '../helpers/codeSamples';
 
 const programs: Record<Dialect, string> = {
-  next: `
-    pub struct Pair { x: Nat, y: Nat, }
-    pub enum Step { Stop, By(Nat), }
-    pub fn amount(s: Step) -> Nat requires true; ensures result >= 0; {
-      let k = match s { Step::Stop => 0, Step::By(n) => n, };
-      k
-    }
-    pub machine Counter {
-      state {x: Nat, y: Nat} init {x: 0, y: 1}
-      action bump(k: Nat) { requires k > 0; let n = x + k; next {x: n, y: x} }
-      pub view read() -> Nat {x}
-      invariant ok {x >= 0} terminal {false}
-    }`,
+  next: counterProgram('state {x: Nat, y: Nat} init {x: 0, y: 1}'),
+  inline: counterProgram('state {x: Nat = 0, y: Nat = 1,}'),
   rust: `
     pub struct Pair { x: Nat, y: Nat }
     pub enum Step { Stop, By(Nat) }
@@ -73,11 +62,59 @@ const programs: Record<Dialect, string> = {
     }`,
 };
 
-test('four dialects yield equivalent declarations, contracts, matches and machines', () => {
-  const canonical = normalized('next');
+test('all dialects yield equivalent declarations, contracts, matches and machines', () => {
+  const canonical = normalized('inline');
+  expect(normalized('next')).toEqual(canonical);
   expect(normalized('rust')).toEqual(canonical);
   expect(normalized('classic')).toEqual(canonical);
   expect(normalized('typescript')).toEqual(canonical);
+});
+
+test('contextual keywords can name fields and bindings, including next inside an update', () => {
+  const runtime = new Runtime(
+    parse(`
+    struct Item { if: Bool, true: Nat }
+    pub machine M {
+      state { item: Item = Item { if: true, true: 01 }, next: Nat = 2 }
+      action step() {
+        let state = item;
+        next { next: if state.if { state.true } else { next } }
+      }
+    }
+  `)
+  );
+  expect(runtime.step('M', runtime.init('M'), 'step', [])?.next).toBe(1n);
+});
+
+test('record literals in conditions and match subjects leave the following braces for their branches', () => {
+  const runtime = new Runtime(
+    parse(`
+    struct Flag { enabled: Bool }
+    pub fn read(flag: Bool) -> Nat {
+      if Flag { enabled: flag }.enabled {
+        match Some(Flag { enabled: flag }) { Some(f) => if f.enabled { 1 } else { 0 }, None => 0 }
+      } else { 2 }
+    }
+  `)
+  );
+  expect(runtime.call('read', [true])).toBe(1n);
+  expect(runtime.call('read', [false])).toBe(2n);
+});
+
+test('inline fields accept closed expressions, nested types and empty state', () => {
+  const machine = parse(`
+    pub machine Empty { state {} }
+    pub machine M { state { xs: List<Option<Nat>>=[Some(1 + 2)], ready: Bool = true } }
+  `);
+  const runtime = new Runtime(machine);
+  expect(runtime.init('Empty')).toEqual({});
+  expect(runtime.init('M')).toEqual({ xs: [{ tag: 'Some', args: [3n] }], ready: true });
+});
+
+test('a match needs at least one arm regardless of subject grouping', () => {
+  for (const subject of ['v', '(v)', 'Item {}']) {
+    expect(() => parse(`fn f(v: Item) -> Nat { match ${subject} {} }`)).toThrow(DunlinError);
+  }
 });
 
 test('operators group by precedence and associate left', () => {
@@ -145,17 +182,27 @@ test('source positions include comments, CRLF and end of input', () => {
     ['/* unfinished', 1, 1],
     ['"unfinished', 1, 1],
   ] as const) {
-    expect(() => parse(source)).toThrow(DunlinError);
-    try {
-      parse(source);
-    } catch (error) {
-      expect(error).toMatchObject({ code: 'PARSE', at: { line, column } });
-    }
+    expect(parseError(source)).toMatchObject({ code: 'PARSE', at: { line, column } });
   }
+});
+
+test('malformed syntax suggests a local repair', () => {
+  expect(parseError('fn f() -> Nat { 0; }').hint).toContain('Remove the semicolon');
+  expect(parseError('fn f() -> Nat { if true { 1 } }').hint).toContain('Both branches');
+  expect(parseError('fn f(x: Nat -> Nat { x }').message).toContain('Expected "," or ")"');
+  expect(parseError('machine M { state {} action f() {} }').hint).toContain('next {}');
+  expect(parseError('machine M { state {x: Nat} }').hint).toContain('initial value');
+  expect(parseError('machine M { state {} init {} }').hint).toContain('Remove the init block');
+  expect(parseError('💡').message).toContain('💡');
 });
 
 test('dialect boundaries and malformed constructs are rejected', () => {
   for (const [source, dialect] of [
+    [programs.inline, 'next'],
+    [programs.next, 'inline'],
+    ['machine M { state {} action f() { next {} requires true; } }', 'inline'],
+    ['machine M { state {} action f() { next {} next {} } }', 'inline'],
+    ['machine M { state {} init {} action f() { let a = 0; requires a == 0; next {} } }', 'next'],
     [programs.rust, 'next'],
     [programs.next, 'rust'],
     ['fn f() -> Nat { 0 }', 'classic'],
@@ -212,8 +259,8 @@ test('language guide examples execute as documented', async () => {
 
 test('documented dialects execute simultaneous updates identically', async () => {
   const guide = await Bun.file(new URL('../../benchmarks/agentSyntax/variants.md', import.meta.url)).text();
-  for (const dialect of ['next', 'classic', 'rust', 'typescript'] as const) {
-    const samples = codeSamples(guide, dialect === 'next' ? 'dunlin' : 'dunlin-' + dialect);
+  for (const dialect of ['next', 'classic', 'rust', 'typescript', 'inline'] as const) {
+    const samples = codeSamples(guide, dialect === 'inline' ? 'dunlin' : 'dunlin-' + dialect);
     expect(samples).toHaveLength(1);
     const runtime = new Runtime(parse(samples[0]!, dialect));
     expect(runtime.step('Counter', runtime.init('Counter'), 'tick', [])).toEqual({
@@ -222,6 +269,32 @@ test('documented dialects execute simultaneous updates identically', async () =>
     });
   }
 });
+
+function counterProgram(state: string): string {
+  return `
+    pub struct Pair { x: Nat, y: Nat, }
+    pub enum Step { Stop, By(Nat), }
+    pub fn amount(s: Step) -> Nat requires true; ensures result >= 0; {
+      let k = match s { Step::Stop => 0, Step::By(n) => n, };
+      k
+    }
+    pub machine Counter {
+      ${state}
+      action bump(k: Nat) { requires k > 0; let n = x + k; next {x: n, y: x} }
+      pub view read() -> Nat {x}
+      invariant ok {x >= 0} terminal {false}
+    }`;
+}
+
+function parseError(source: string, dialect?: Dialect): DunlinError {
+  try {
+    parse(source, dialect);
+  } catch (error) {
+    if (error instanceof DunlinError) return error;
+    throw error;
+  }
+  throw new Error('Expected invalid syntax');
+}
 
 function normalized(dialect: Dialect): string {
   return JSON.stringify(parse(programs[dialect], dialect), (key, value: unknown) => {

@@ -18,7 +18,7 @@ export const agents = {
     '--effort',
     'low',
     '--model',
-    'gpt-6',
+    'gpt-6-astra',
     '-',
   ],
   claude: [

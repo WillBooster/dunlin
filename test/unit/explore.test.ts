@@ -9,7 +9,7 @@ import { codeSamples } from '../helpers/codeSamples';
 const tick = { action: 'tick', args: [] };
 const counter = parse(`
   pub machine Counter {
-    state { n: Nat } init { n: 0 }
+    state { n: Nat = 0 }
     action tick() { next { n: n + 1 } }
     action jump(amount: Nat) { requires amount > 0; next { n: n + amount } }
     invariant bounded { n <= 3 }
@@ -38,7 +38,7 @@ test('breadth-first exploration returns a replayable path including the failing 
 test('a terminal state ends the search even if a further step would violate an invariant', () => {
   const machine = parse(`
     pub machine M {
-      state { n: Nat } init { n: 0 }
+      state { n: Nat = 0 }
       action tick() { next { n: n + 1 } }
       terminal { n == 1 }
       invariant safe { n <= 1 }
@@ -50,7 +50,7 @@ test('a terminal state ends the search even if a further step would violate an i
 test('deadlocks are relative to the supplied inputs and self loops are enabled', () => {
   const machine = parse(`
     pub machine M {
-      state { ready: Bool } init { ready: false }
+      state { ready: Bool = false }
       action tick() { requires !ready; next { ready: true } }
       action wait() { next {} }
     }
@@ -79,7 +79,7 @@ test('initial failure, terminal evaluation errors and transition errors have dis
     ['terminal { n - 1 == 0 }', 'UNDERFLOW', 1, []],
     ['action tick() { next { n: n - 1 } }', 'UNDERFLOW', 1, [tick]],
   ] as const) {
-    const machine = parse(`pub machine M { state { n: Nat } init { n: 0 } ${body} }`);
+    const machine = parse(`pub machine M { state { n: Nat = 0 } ${body} }`);
     const inputs = trace.length > 0 ? [tick] : [];
     expect(explore(machine, 'M', inputs)).toEqual({ status: 'VIOLATION', reason, states, trace: [...trace] });
   }
@@ -88,7 +88,7 @@ test('initial failure, terminal evaluation errors and transition errors have dis
 test('validation covers even inputs unreachable from a terminal initial state', () => {
   const machine = parse(`
     pub machine M {
-      state {} init {} terminal { true }
+      state {} terminal { true }
       action run(n: Nat) { next {} }
     }
   `);
@@ -119,7 +119,7 @@ test('state, evaluator and encoding limits never report exhaustion of the search
   });
   const machine = parse(`
     pub machine M {
-      state { n: Nat } init { n: 1 }
+      state { n: Nat = 1 }
       action tick() { next { n: n * n + 1 } }
       action stay(s: String) { next { n: n + 1 } }
     }
@@ -133,7 +133,7 @@ test('unordered containers and reordered records share a state, list order and c
   const machine = parse(`
     struct Item { entries: Map<String, Nat>, tags: Set<Nat>, words: List<String> }
     pub machine M {
-      state { data: Option<Item> } init { data: None }
+      state { data: Option<Item> = None }
       action put(value: Item) { next { data: Some(value) } }
     }
   `);
@@ -177,7 +177,7 @@ test('unordered containers and reordered records share a state, list order and c
 });
 
 test('a large domain with duplicate calls consumes the transition budget', () => {
-  const machine = parse('pub machine M { state { n: Nat } init { n: 0 } action tick() { next { n: n + 1 } } }');
+  const machine = parse('pub machine M { state { n: Nat = 0 } action tick() { next { n: n + 1 } } }');
   expect(
     explore(
       machine,

@@ -19,7 +19,28 @@ test('distinct tasks, six per group, last two held out', () => {
   }
 });
 
-for (const dialect of ['next', 'classic', 'rust', 'typescript'] as const) {
+test('native tasks use the relevant topic and change only the return separator', () => {
+  for (const task of tasks) {
+    expect<string>(task.topic).toBe(task.group === 'scenarios' ? 'machines' : task.group);
+    const native = task.nativePrompt();
+    expect(native).toContain(') -> ');
+    expect(native.replace(') -> ', '): ')).toBe(task.prompt('next'));
+    expect(task.nativePrompt('inline').replace(') -> ', '): ')).toBe(task.prompt('inline'));
+  }
+});
+
+test('a machine can include private views alongside its one public view', () => {
+  const task = tasks.find((candidate) => candidate.id === 'dial')!;
+  const answer = parse(taskAnswer(task.id, 'next'), 'next');
+  const views = answer.machines[0]!.views;
+  const helper = { ...views[0]!, name: 'helper', pub: false };
+  views.unshift(helper);
+  expect(task.grade(answer, new Runtime(answer))).toBe(true);
+  helper.pub = true;
+  expect(task.grade(answer, new Runtime(answer))).toBe(false);
+});
+
+for (const dialect of ['next', 'classic', 'rust', 'typescript', 'inline'] as const) {
   describe(dialect, () => {
     for (const task of tasks) {
       test(task.id, () => {
@@ -37,7 +58,7 @@ for (const dialect of ['next', 'classic', 'rust', 'typescript'] as const) {
 
 test('grades require one public entry point and meaningful clauses', () => {
   for (const task of tasks) {
-    const program = parse(taskAnswer(task.id, 'next'));
+    const program = parse(taskAnswer(task.id, 'next'), 'next');
     const entry = [...program.functions, ...program.machines].find((item) => item.pub)!;
     entry.pub = false;
     expect(task.grade(program, new Runtime(program))).toBe(false);

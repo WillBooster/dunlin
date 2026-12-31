@@ -1,12 +1,25 @@
-import type { Binding, Expr, Field, Fn, Machine, Named, Position, Program, Type } from './ast';
+import type { Arm, Binding, Expr, Field, Fn, Machine, Named, Position, Program, Type } from './ast';
 import { arity, byName, fail, shortName, splitType, variants } from './types';
 
 type Scope = Map<string, Type>;
-type Call = Extract<Expr, { kind: 'call' }>;
+type Node<K extends Expr['kind']> = Extract<Expr, { kind: K }>;
 const primitives = ['Bool', 'Nat', 'Int', 'String'];
 const generics = ['List', 'Set', 'Map', 'Option', 'Result'];
 const constructors = ['Some', 'None', 'Ok', 'Err'];
-const builtins = new Set(['size', 'contains', 'get', 'at', 'put', 'add', 'remove', 'append', 'emptySet', 'emptyMap']);
+const receivers = new Map([
+  ['size', ['List', 'String', 'Set', 'Map']],
+  ['contains', ['List', 'Set']],
+  ['at', ['List']],
+  ['append', ['List']],
+  ['get', ['Map']],
+  ['put', ['Map']],
+  ['add', ['Set']],
+  ['remove', ['Set', 'Map']],
+]);
+const emptyTypes = new Map([
+  ['emptySet', 'Set'],
+  ['emptyMap', 'Map'],
+]);
 const reserved = new Set([...primitives, ...generics, ...constructors]);
 
 export function check(program: Program): void {
@@ -15,10 +28,6 @@ export function check(program: Program): void {
 
 export function analyze(program: Program): Map<Expr, Type> {
   return new Checker(program).run();
-}
-
-export function callsBuiltin(call: Call, functions: Map<string, Fn>): boolean {
-  return builtins.has(call.name) && (call.receiver !== undefined || !functions.has(call.name));
 }
 
 class Checker {
@@ -44,13 +53,7 @@ class Checker {
       }
     }
     for (const decl of structs) this.fields(decl.fields);
-    for (const decl of enums) {
-      if (decl.variants.length === 0) fail('TYPE', 'An enum must have at least one variant', decl);
-      for (const variant of byName(decl.variants).values()) {
-        if (variant.name === '_') fail('NAME', 'The wildcard cannot be a variant name', variant);
-        for (const type of variant.types) this.validate(type, variant);
-      }
-    }
+    for (const decl of enums) this.checkEnum(decl);
     for (const fn of functions) {
       this.current = fn;
       this.calls.set(fn, new Set());
@@ -62,14 +65,24 @@ class Checker {
     return this.types;
   }
 
+  private checkEnum(decl: Program['enums'][number]): void {
+    if (decl.variants.length === 0) fail('TYPE', 'An enum must have at least one variant', decl);
+    for (const variant of byName(decl.variants).values()) {
+      if (variant.name === '_') fail('NAME', 'The wildcard cannot be a variant name', variant);
+      for (const type of variant.types) this.validate(type, variant);
+    }
+  }
+
   private machine(machine: Machine): void {
     const state = this.fields(machine.state);
     this.bind(machine.init, state, new Map(), true, machine);
     byName<Named>([...machine.actions, ...machine.views]);
     for (const action of machine.actions) {
       const env = this.fields(action.params, state);
-      for (const guard of action.requires) this.expr(guard, env, 'Bool');
-      this.lets(action.lets, env);
+      for (const clause of action.clauses) {
+        if (clause.kind === 'requires') this.expr(clause.value, env, 'Bool');
+        else this.local(clause, env);
+      }
       this.bind(action.updates, state, env, false, action);
     }
     for (const view of machine.views) this.fn(view, state);
@@ -121,11 +134,9 @@ class Checker {
     }
   }
 
-  private lets(lets: Binding[], env: Scope): void {
-    for (const item of lets) {
-      if (item.type) this.validate(item.type, item);
-      define(env, item.name, this.expr(item.value, env, item.type), item);
-    }
+  private local(item: Binding, env: Scope): void {
+    if (item.type) this.validate(item.type, item);
+    define(env, item.name, this.expr(item.value, env, item.type), item);
   }
 
   private expr(e: Expr, env: Scope, expected?: Type): Type {
@@ -133,6 +144,8 @@ class Checker {
     const type = this.infer(e, env, expected);
     this.depth--;
     if (expected && type !== expected) fail('TYPE', `Expected ${expected}, got ${type}`, e);
+    const prior = this.types.get(e);
+    if (prior && type !== prior) fail('TYPE', `Shared expression has conflicting types ${prior} and ${type}`, e);
     this.types.set(e, type);
     return type;
   }
@@ -140,54 +153,28 @@ class Checker {
   private infer(e: Expr, env: Scope, expected?: Type): Type {
     switch (e.kind) {
       case 'literal': {
-        if (typeof e.value === 'boolean') return 'Bool';
-        if (typeof e.value === 'string') return 'String';
-        return expected === 'Int' || e.value < 0n ? 'Int' : 'Nat';
+        return this.literal(e, expected);
       }
       case 'name': {
         return env.get(e.name) ?? this.construct(e.name, [], env, e, expected);
       }
       case 'unary': {
-        if (e.op === '!') return this.expr(e.value, env, 'Bool');
-        if (e.op !== '-') fail('TYPE', `Unknown operator '${e.op}'`, e);
-        numeric(this.expr(e.value, env), e);
-        return 'Int';
+        return this.unary(e, env);
       }
       case 'binary': {
         return this.binary(e, env, expected);
       }
       case 'call': {
-        const args = e.receiver ? [e.receiver, ...e.args] : e.args;
-        if (callsBuiltin(e, this.functions)) return this.builtin(e, args, env, expected);
-        const fn = this.functions.get(e.name);
-        if (fn) {
-          if (this.current) this.calls.get(this.current)!.add(fn);
-          arity(fn.name, args.length, fn.params.length, e);
-          for (const [i, arg] of args.entries()) this.expr(arg, env, fn.params[i]!.type);
-          return fn.result;
-        }
-        if (e.receiver) fail('NAME', `Unknown method '${e.name}'`, e);
-        return this.construct(e.name, args, env, e, expected);
+        return this.call(e, env, expected);
       }
       case 'field': {
-        const base = this.expr(e.base, env);
-        const field = this.structs.get(base)?.fields.find((item) => item.name === e.name);
-        if (!field) fail('NAME', `Unknown field '${e.name}' on ${base}`, e);
-        return field.type;
+        return this.field(e, env);
       }
       case 'record': {
-        const name = e.name || (e.base ? this.expr(e.base, env) : expected);
-        const decl = name && this.structs.get(name);
-        if (!decl) fail('TYPE', `Unknown struct '${name ?? ''}'`, e);
-        if (e.name && e.base) this.expr(e.base, env, e.name);
-        this.bind(e.fields, this.fields(decl.fields), env, !e.base, e);
-        return decl.name;
+        return this.record(e, env, expected);
       }
       case 'list': {
-        let element = expected?.startsWith('List<') ? splitType(expected)[1][0] : undefined;
-        for (const item of e.items) element = this.expr(item, env, element);
-        if (!element) fail('TYPE', 'An empty list needs an expected List type', e);
-        return `List<${element}>`;
+        return this.list(e, env, expected);
       }
       case 'if': {
         this.expr(e.condition, env, 'Bool');
@@ -195,41 +182,83 @@ class Checker {
         return this.expr(e.else, env, type);
       }
       case 'match': {
-        const type = this.expr(e.value, env);
-        const cases = variants(this.program, type);
-        if (cases.size === 0 || e.arms.length === 0)
-          fail('MATCH', `Expected match arms for an enum, Option or Result, got ${type}`, e);
-        let result = expected;
-        for (const arm of e.arms) {
-          const local = new Map(env);
-          if (arm.tag === '_' && cases.size > 0) {
-            arity('_', arm.names.length, 0, arm);
-            cases.clear();
-          } else {
-            const tag = shortName(arm.tag);
-            const types = cases.get(tag);
-            if (!types || !qualifies(arm.tag, type))
-              fail('MATCH', `Unexpected or duplicate arm '${arm.tag}' for ${type}`, arm);
-            cases.delete(tag);
-            arity(arm.tag, arm.names.length, types.length, arm);
-            for (const [i, name] of arm.names.entries()) {
-              if (name !== '_') define(local, name, types[i]!, arm);
-            }
-          }
-          result = this.expr(arm.body, local, result);
-        }
-        if (cases.size > 0) fail('MATCH', `Missing match arms for ${[...cases.keys()].join(', ')}`, e);
-        return result!;
+        return this.match(e, env, expected);
       }
       case 'block': {
         const local = new Map(env);
-        this.lets(e.lets, local);
+        for (const item of e.lets) this.local(item, local);
         return this.expr(e.value, local, expected);
       }
     }
   }
 
-  private binary(e: Extract<Expr, { kind: 'binary' }>, env: Scope, expected?: Type): Type {
+  private literal(e: Node<'literal'>, expected?: Type): Type {
+    if (typeof e.value === 'boolean') return 'Bool';
+    if (typeof e.value === 'string') return 'String';
+    return expected === 'Int' || e.value < 0n ? 'Int' : 'Nat';
+  }
+
+  private unary(e: Node<'unary'>, env: Scope): Type {
+    if (e.op === '!') return this.expr(e.value, env, 'Bool');
+    if (e.op !== '-') fail('TYPE', `Unknown operator '${e.op}'`, e);
+    numeric(this.expr(e.value, env), e);
+    return 'Int';
+  }
+
+  private call(e: Node<'call'>, env: Scope, expected?: Type): Type {
+    const args = e.receiver ? [e.receiver, ...e.args] : e.args;
+    if (callsBuiltin(e, this.functions)) return this.builtin(e, args, env, expected);
+    const fn = this.functions.get(e.name);
+    if (fn) {
+      if (this.current) this.calls.get(this.current)!.add(fn);
+      arity(fn.name, args.length, fn.params.length, e);
+      for (const [i, arg] of args.entries()) this.expr(arg, env, fn.params[i]!.type);
+      return fn.result;
+    }
+    if (e.receiver) fail('NAME', `Unknown method '${e.name}'`, e);
+    return this.construct(e.name, args, env, e, expected);
+  }
+
+  private field(e: Node<'field'>, env: Scope): Type {
+    const base = this.expr(e.base, env);
+    const field = this.structs.get(base)?.fields.find((item) => item.name === e.name);
+    if (!field) fail('NAME', `Unknown field '${e.name}' on ${base}`, e);
+    return field.type;
+  }
+
+  private record(e: Node<'record'>, env: Scope, expected?: Type): Type {
+    const name = e.name || (e.base ? this.expr(e.base, env) : expected);
+    const decl = name && this.structs.get(name);
+    if (!decl) fail('TYPE', `Unknown struct '${name ?? ''}'`, e);
+    if (e.name && e.base) this.expr(e.base, env, e.name);
+    this.bind(e.fields, this.fields(decl.fields), env, !e.base, e);
+    return decl.name;
+  }
+
+  private list(e: Node<'list'>, env: Scope, expected?: Type): Type {
+    let element = expected?.startsWith('List<') ? splitType(expected)[1][0] : undefined;
+    for (const item of e.items) element = this.expr(item, env, element);
+    if (!element) fail('TYPE', 'An empty list needs an expected List type', e);
+    return `List<${element}>`;
+  }
+
+  private match(e: Node<'match'>, env: Scope, expected?: Type): Type {
+    const type = this.expr(e.value, env);
+    const remaining = variants(this.program, type);
+    if (remaining.size === 0 || e.arms.length === 0) {
+      fail('MATCH', `Expected match arms for an enum, Option or Result, got ${type}`, e);
+    }
+    let result = expected;
+    for (const arm of e.arms) {
+      const local = new Map(env);
+      bindPattern(arm, type, remaining, local);
+      result = this.expr(arm.body, local, result);
+    }
+    if (remaining.size > 0) fail('MATCH', `Missing match arms for ${[...remaining.keys()].join(', ')}`, e);
+    return result!;
+  }
+
+  private binary(e: Node<'binary'>, env: Scope, expected?: Type): Type {
     if (['&&', '||'].includes(e.op)) {
       this.expr(e.left, env, 'Bool');
       return this.expr(e.right, env, 'Bool');
@@ -239,7 +268,6 @@ class Checker {
     if (!arithmetic && !equality && !['<', '>', '<=', '>='].includes(e.op)) {
       fail('TYPE', `Unknown operator '${e.op}'`, e);
     }
-    // Infer the other operand first when a literal needs context.
     const reverse =
       e.left.kind === 'literal' ||
       e.left.kind === 'list' ||
@@ -252,20 +280,8 @@ class Checker {
 
   private construct(name: string, args: Expr[], env: Scope, at: Position, expected?: Type): Type {
     const tag = shortName(name);
-    if (
-      constructors.includes(tag) &&
-      (!name.includes('::') || name.startsWith('Option::') || name.startsWith('Result::'))
-    ) {
-      const base = tag === 'Some' || tag === 'None' ? 'Option' : 'Result';
-      if (!qualifies(name, base)) fail('NAME', `Unknown constructor '${name}'`, at);
-      arity(tag, args.length, tag === 'None' ? 0 : 1, at);
-      if (expected?.startsWith(`${base}<`)) {
-        const [arg] = variants(this.program, expected).get(tag)!;
-        if (arg) this.expr(args[0]!, env, arg);
-        return expected;
-      }
-      if (tag === 'Some') return `Option<${this.expr(args[0]!, env)}>`;
-      fail('TYPE', `${tag} needs an expected ${base} type`, at);
+    if (constructors.includes(tag) && (qualifies(name, 'Option') || qualifies(name, 'Result'))) {
+      return this.genericConstructor(name, tag, args, env, at, expected);
     }
     const matches = this.program.enums.filter(
       (decl) => qualifies(name, decl.name) && decl.variants.some((item) => item.name === tag)
@@ -278,35 +294,60 @@ class Checker {
     return decl.name;
   }
 
-  private builtin(e: Call, args: Expr[], env: Scope, expected?: Type): Type {
-    const name = e.name;
-    if (name === 'emptySet' || name === 'emptyMap') {
+  private genericConstructor(name: string, tag: string, args: Expr[], env: Scope, at: Position, expected?: Type): Type {
+    const base = tag === 'Some' || tag === 'None' ? 'Option' : 'Result';
+    if (!qualifies(name, base)) fail('NAME', `Unknown constructor '${name}'`, at);
+    arity(tag, args.length, tag === 'None' ? 0 : 1, at);
+    if (expected?.startsWith(`${base}<`)) {
+      const [arg] = variants(this.program, expected).get(tag)!;
+      if (arg) this.expr(args[0]!, env, arg);
+      return expected;
+    }
+    if (tag === 'Some') return `Option<${this.expr(args[0]!, env)}>`;
+    fail('TYPE', `${tag} needs an expected ${base} type`, at);
+  }
+
+  private builtin(e: Node<'call'>, args: Expr[], env: Scope, expected?: Type): Type {
+    const { name } = e;
+    const empty = emptyTypes.get(name);
+    if (empty) {
       arity(name, args.length, 0, e);
-      const kind = name.slice(5);
-      if (!expected?.startsWith(`${kind}<`)) fail('TYPE', `${name} needs an expected ${kind} type`, e);
+      if (!expected?.startsWith(`${empty}<`)) fail('TYPE', `${name} needs an expected ${empty} type`, e);
       return expected;
     }
     arity(name, args.length, name === 'size' ? 1 : name === 'put' ? 3 : 2, e);
     const update = ['append', 'add', 'put', 'remove'].includes(name);
     const type = this.expr(args[0]!, env, update ? expected : undefined);
     const [kind, [key, value]] = splitType(type);
-    if (name === 'size' && ['List', 'String', 'Set', 'Map'].includes(kind)) return 'Nat';
-    if (name === 'at' && kind === 'List') {
-      this.expr(args[1]!, env, 'Nat');
-      return `Option<${key}>`;
-    }
-    if (
-      (kind === 'List' && ['append', 'contains'].includes(name)) ||
-      (kind === 'Set' && ['add', 'contains', 'remove'].includes(name)) ||
-      (kind === 'Map' && ['put', 'get', 'remove'].includes(name))
-    ) {
-      this.expr(args[1]!, env, key);
-      if (name === 'contains') return 'Bool';
-      if (name === 'get') return `Option<${value}>`;
-      if (name === 'put') this.expr(args[2]!, env, value);
-      return type;
-    }
-    fail('TYPE', `Cannot apply ${name} to ${type}`, e);
+    if (!receivers.get(name)?.includes(kind)) fail('TYPE', `Cannot apply ${name} to ${type}`, e);
+    if (name === 'size') return 'Nat';
+    this.expr(args[1]!, env, name === 'at' ? 'Nat' : key);
+    if (name === 'at') return `Option<${key}>`;
+    if (name === 'get') return `Option<${value}>`;
+    if (name === 'contains') return 'Bool';
+    if (name === 'put') this.expr(args[2]!, env, value);
+    return type;
+  }
+}
+
+export function callsBuiltin(call: Node<'call'>, functions: Map<string, Fn>): boolean {
+  const builtin = receivers.has(call.name) || emptyTypes.has(call.name);
+  return builtin && (call.receiver !== undefined || !functions.has(call.name));
+}
+
+function bindPattern(arm: Arm, type: Type, remaining: Map<string, Type[]>, env: Scope): void {
+  if (arm.tag === '_' && remaining.size > 0) {
+    arity('_', arm.names.length, 0, arm);
+    remaining.clear();
+    return;
+  }
+  const tag = shortName(arm.tag);
+  const types = remaining.get(tag);
+  if (!types || !qualifies(arm.tag, type)) fail('MATCH', `Unexpected or duplicate arm '${arm.tag}' for ${type}`, arm);
+  remaining.delete(tag);
+  arity(arm.tag, arm.names.length, types.length, arm);
+  for (const [i, name] of arm.names.entries()) {
+    if (name !== '_') define(env, name, types[i]!, arm);
   }
 }
 

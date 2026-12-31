@@ -25,6 +25,7 @@
     "lint-fix": "bun wb lint --fix",
     "typecheck": "bun wb typecheck",
     "verify-full": "bun wb verify --full",
+    "test/ci-setup": "sudo apt-get update && sudo apt-get install -y z3 && z3 --version",
     "test/ci": "bun wb test-on-ci",
     "prepare": "(bun lefthook install || true) && (test ! -f .lefthook/normalize-bun-lockfile.sh || bash .lefthook/normalize-bun-lockfile.sh)"
   },
@@ -36,6 +37,7 @@
     "@types/bun": "1.5.0",
     "@willbooster/oxlint-config": "1.4.9",
     "@willbooster/wb": "26.0.10",
+    "@willbooster/web-tree-sitter": "63.0.0",
     "js-tiktoken": "1.0.21",
     "lefthook": "2.3.3",
     "oxlint": "1.99.0",

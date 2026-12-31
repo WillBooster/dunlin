@@ -6,6 +6,9 @@ import { type Fields, type Struct, Validator, type Value, type Variant } from '.
 export { equal, type Fields, type Value } from './values';
 
 type Env = Map<string, Value>;
+type Node<K extends Expr['kind']> = Extract<Expr, { kind: K }>;
+type Matches = (item: Value) => boolean;
+const origin = { line: 1, column: 1 };
 
 export class Runtime {
   private readonly types: Map<Expr, Type>;
@@ -42,9 +45,11 @@ export class Runtime {
     const params = this.parameters(transition, args);
     if (decl.terminal && this.expr(decl.terminal, env)) return undefined;
     for (const [key, value] of params) env.set(key, value);
-    for (const guard of transition.requires) if (!this.expr(guard, env)) return undefined;
-    this.lets(transition.lets, env);
-    // All right-hand sides see the original state.
+    for (const clause of transition.clauses) {
+      const value = this.expr(clause.value, env);
+      if (clause.kind === 'let') env.set(clause.name, value);
+      else if (!value) return undefined;
+    }
     const next = { ...state, ...this.bindings(transition.updates, env) };
     this.validate(decl, next);
     return next;
@@ -102,17 +107,12 @@ export class Runtime {
     for (const post of fn.ensures) {
       if (!this.expr(post, env)) fail('POSTCONDITION', `Postcondition of '${fn.name}' failed`, post);
     }
-    // Bound the expanded result as well as the amount of work used to construct it.
     if (external) this.budget.value(result, fn.result, fn);
     return result;
   }
 
   private bindings(bindings: Binding[], env: Env): Fields {
     return Object.fromEntries(bindings.map((item) => [item.name, this.expr(item.value, env)]));
-  }
-
-  private lets(lets: Binding[], env: Env): void {
-    for (const item of lets) env.set(item.name, this.expr(item.value, env));
   }
 
   private expr(e: Expr, env: Env): Value {
@@ -139,20 +139,13 @@ export class Runtime {
         return this.binary(e, env);
       }
       case 'call': {
-        const args = e.receiver ? [e.receiver, ...e.args] : e.args;
-        const values = args.map((arg) => this.expr(arg, env));
-        if (callsBuiltin(e, this.functions)) return this.builtin(e.name, values, e);
-        const fn = this.functions.get(e.name);
-        if (fn) return this.invoke(fn, new Map(fn.params.map((param, i) => [param.name, values[i]!])), false);
-        return { tag: shortName(e.name), args: values };
+        return this.apply(e, env);
       }
       case 'field': {
         return (this.expr(e.base, env) as Struct).fields[e.name]!;
       }
       case 'record': {
-        const base = e.base ? (this.expr(e.base, env) as Struct).fields : {};
-        this.budget.spend(e, Object.keys(base).length);
-        return { struct: this.types.get(e)!, fields: { ...base, ...this.bindings(e.fields, env) } };
+        return this.record(e, env);
       }
       case 'list': {
         return e.items.map((item) => this.expr(item, env));
@@ -161,22 +154,45 @@ export class Runtime {
         return this.expr(this.expr(e.condition, env) ? e.then : e.else, env);
       }
       case 'match': {
-        const value = this.expr(e.value, env) as Variant;
-        this.budget.spend(e, e.arms.length);
-        const arm = e.arms.find((item) => shortName(item.tag) === value.tag || item.tag === '_')!;
-        const local = this.local(env, e);
-        for (const [i, name] of arm.names.entries()) {
-          if (name !== '_') local.set(name, value.args[i]!);
-        }
-        return this.expr(arm.body, local);
+        return this.match(e, env);
       }
       case 'block': {
-        if (e.lets.length === 0) return this.expr(e.value, env);
-        const local = this.local(env, e);
-        this.lets(e.lets, local);
-        return this.expr(e.value, local);
+        return this.block(e, env);
       }
     }
+  }
+
+  private apply(e: Node<'call'>, env: Env): Value {
+    const args = e.receiver ? [e.receiver, ...e.args] : e.args;
+    const values = args.map((arg) => this.expr(arg, env));
+    if (callsBuiltin(e, this.functions)) return this.builtin(e.name, values, e);
+    const fn = this.functions.get(e.name);
+    if (fn) return this.invoke(fn, new Map(fn.params.map((param, i) => [param.name, values[i]!])), false);
+    return { tag: shortName(e.name), args: values };
+  }
+
+  private match(e: Node<'match'>, env: Env): Value {
+    const value = this.expr(e.value, env) as Variant;
+    this.budget.spend(e, e.arms.length);
+    const arm = e.arms.find((item) => shortName(item.tag) === value.tag || item.tag === '_')!;
+    const local = this.local(env, e);
+    for (const [i, name] of arm.names.entries()) {
+      if (name !== '_') local.set(name, value.args[i]!);
+    }
+    return this.expr(arm.body, local);
+  }
+
+  private record(e: Node<'record'>, env: Env): Value {
+    const base = e.base ? (this.expr(e.base, env) as Struct).fields : {};
+    this.budget.spend(e, Object.keys(base).length);
+    return { struct: this.types.get(e)!, fields: { ...base, ...this.bindings(e.fields, env) } };
+  }
+
+  private block(e: Node<'block'>, env: Env): Value {
+    if (e.lets.length === 0) return this.expr(e.value, env);
+    const local = this.local(env, e);
+    for (const item of e.lets) local.set(item.name, this.expr(item.value, local));
+    return this.expr(e.value, local);
   }
 
   private local(env: Env, at: Position): Env {
@@ -184,20 +200,19 @@ export class Runtime {
     return new Map(env);
   }
 
-  private binary(e: Extract<Expr, { kind: 'binary' }>, env: Env): Value {
+  private binary(e: Node<'binary'>, env: Env): Value {
     const a = this.expr(e.left, env);
     if (e.op === '&&') return a && this.expr(e.right, env);
     if (e.op === '||') return a || this.expr(e.right, env);
     const b = this.expr(e.right, env);
-    const left = a as bigint;
-    const right = b as bigint;
+    if (e.op === '==') return this.budget.same(a, b, e);
+    if (e.op === '!=') return !this.budget.same(a, b, e);
+    if (typeof a !== 'bigint' || typeof b !== 'bigint') fail('TYPE', 'Expected numeric operands', e);
+    return this.numeric(e, a, b);
+  }
+
+  private numeric(e: Node<'binary'>, left: bigint, right: bigint): Value {
     switch (e.op) {
-      case '==': {
-        return this.budget.same(a, b, e);
-      }
-      case '!=': {
-        return !this.budget.same(a, b, e);
-      }
       case '<': {
         return left < right;
       }
@@ -229,37 +244,45 @@ export class Runtime {
   private builtin(name: string, args: Value[], at: Position): Value {
     if (name === 'emptySet') return { set: [] };
     if (name === 'emptyMap') return { map: [] };
-    const [source, key, value] = args;
+    const [source, key] = args;
     const matches = (item: Value): boolean => this.budget.same(item, key!, at);
-    // oxlint-disable-next-line typescript/no-misused-spread -- String size counts Unicode code points, matching the language contract.
-    if (typeof source === 'string') return BigInt([...source].length);
+    if (typeof source === 'string') return codePointCount(source);
     if (Array.isArray(source)) {
       if (name === 'size') return BigInt(source.length);
-      if (name === 'at') return option(source[Number(key)]);
+      if (name === 'at') return option(source.at(Number(key)));
       if (name === 'contains') return source.some(matches);
       this.budget.spend(at, source.length);
       return [...source, key!];
     }
-    if (typeof source === 'object' && 'set' in source) {
-      if (name === 'size') return BigInt(source.set.length);
-      if (name === 'remove') return { set: source.set.filter((item) => !matches(item)) };
-      const found = source.set.some(matches);
-      if (name === 'contains') return found;
-      return found ? source : { set: [...source.set, key!] };
-    }
-    if (typeof source === 'object' && 'map' in source) {
-      if (name === 'size') return BigInt(source.map.length);
-      if (name === 'get') return option(source.map.find(([k]) => matches(k))?.[1]);
-      const map = source.map.filter(([k]) => !matches(k));
-      if (name === 'put') map.push([key!, value!]);
-      return { map };
-    }
+    if (typeof source === 'object' && 'set' in source) return setOperation(name, source, matches, args);
+    if (typeof source === 'object' && 'map' in source) return mapOperation(name, source.map, matches, args);
     fail('TYPE', `Cannot apply ${name} to this value`, at);
   }
+}
+
+function codePointCount(text: string): bigint {
+  let count = 0;
+  const points = text[Symbol.iterator]();
+  while (!points.next().done) count++;
+  return BigInt(count);
+}
+
+function setOperation(name: string, source: { set: Value[] }, matches: Matches, args: Value[]): Value {
+  if (name === 'size') return BigInt(source.set.length);
+  if (name === 'remove') return { set: source.set.filter((item) => !matches(item)) };
+  const found = source.set.some(matches);
+  if (name === 'contains') return found;
+  return found ? source : { set: [...source.set, args[1]!] };
+}
+
+function mapOperation(name: string, entries: [Value, Value][], matches: Matches, args: Value[]): Value {
+  if (name === 'size') return BigInt(entries.length);
+  if (name === 'get') return option(entries.find(([k]) => matches(k))?.[1]);
+  const map = entries.filter(([k]) => !matches(k));
+  if (name === 'put') map.push([args[1]!, args[2]!]);
+  return { map };
 }
 
 function option(value: Value | undefined): Variant {
   return value === undefined ? { tag: 'None', args: [] } : { tag: 'Some', args: [value] };
 }
-
-const origin = { line: 1, column: 1 };

@@ -29,7 +29,6 @@ export function equal(a: Value, b: Value): boolean {
   return new Budget().same(a, b);
 }
 
-// One budget covers a public operation, including nested calls and value traversal.
 export class Budget {
   private remaining = 100_000;
   private depth = 0;
@@ -132,38 +131,46 @@ export class Validator extends Budget {
       }
       case 'Set':
       case 'Map': {
-        if (!object(value) || Object.keys(value).length !== 1) return false;
-        const entries = name === 'Set' ? 'set' in value && value.set : 'map' in value && value.map;
-        if (!Array.isArray(entries)) return false;
-        const keys: Value[] = [];
-        for (const entry of entries) {
-          let k = entry;
-          if (name === 'Map') {
-            if (!Array.isArray(entry) || entry.length !== 2) return false;
-            k = entry[0]!;
-            this.value(entry[1]!, item!, at);
-          }
-          this.value(k, key!, at);
-          if (keys.some((other) => this.same(k, other, at))) return false;
-          keys.push(k);
-        }
-        return true;
+        return this.collection(value, key!, item, at);
       }
       default: {
-        if (!object(value) || Object.keys(value).length !== 2) return false;
-        const decl = this.program.structs.find((s) => s.name === name);
-        if (decl) {
-          if (!('struct' in value) || value.struct !== name) return false;
-          this.fields(value.fields, decl.fields, at);
-          return true;
-        }
-        if (!('tag' in value) || !Array.isArray(value.args)) return false;
-        const types = variants(this.program, type).get(value.tag);
-        if (!types || types.length !== value.args.length) return false;
-        for (const [i, arg] of types.entries()) this.value(value.args[i]!, arg, at);
-        return true;
+        return this.named(value, type, at);
       }
     }
+  }
+
+  private collection(value: Value, key: Type, item: Type | undefined, at: Position): boolean {
+    if (!object(value) || Object.keys(value).length !== 1) return false;
+    const entries = item ? 'map' in value && value.map : 'set' in value && value.set;
+    if (!Array.isArray(entries)) return false;
+    const keys: Value[] = [];
+    for (const entry of entries) {
+      let k = entry;
+      if (item) {
+        if (!Array.isArray(entry) || entry.length !== 2) return false;
+        k = entry[0]!;
+        this.value(entry[1]!, item, at);
+      }
+      this.value(k, key, at);
+      if (keys.some((other) => this.same(k, other, at))) return false;
+      keys.push(k);
+    }
+    return true;
+  }
+
+  private named(value: Value, type: Type, at: Position): boolean {
+    if (!object(value) || Object.keys(value).length !== 2) return false;
+    const decl = this.program.structs.find((s) => s.name === type);
+    if (decl) {
+      if (!('struct' in value) || value.struct !== type) return false;
+      this.fields(value.fields, decl.fields, at);
+      return true;
+    }
+    if (!('tag' in value) || !Array.isArray(value.args)) return false;
+    const types = variants(this.program, type).get(value.tag);
+    if (!types || types.length !== value.args.length) return false;
+    for (const [i, arg] of types.entries()) this.value(value.args[i]!, arg, at);
+    return true;
   }
 }
 

@@ -21,7 +21,7 @@ const domain = z.strictObject({
 const usage = `dunlinc --check|--inspect|--prove FILE
 dunlinc --verify FILE DOMAIN.json
 dunlinc --call FILE FUNCTION JSON_ARRAY
-dunlinc --help-topic syntax|contracts|machines|collections
+dunlinc --help-topic ${Object.keys(topics).join('|')}
 All command results use JSON.`;
 
 async function main(argv: string[]): Promise<void> {
@@ -56,7 +56,7 @@ async function main(argv: string[]): Promise<void> {
     .map((m) => ({
       name: m.name,
       state: m.state,
-      actions: m.actions.map(({ name, params, requires }) => ({ name, params, requires })),
+      actions: m.actions.map(({ name, params, clauses }) => ({ name, params, clauses })),
       views: m.views.filter((v) => v.pub).map(({ name, params, result }) => ({ name, params, result })),
       invariants: m.invariants.map((i) => i.name),
       terminal: !!m.terminal,
