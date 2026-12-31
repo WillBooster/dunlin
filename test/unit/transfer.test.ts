@@ -74,8 +74,9 @@ test('the transfer set has one canonical prompt per holdout', () => {
 });
 
 for (const [id, source] of Object.entries(solutions)) {
-  test(`accepts a complete ${id} solution`, () => {
-    expect(grade(id, source)).toEqual({ verdict: 'pass' });
+  test(`grades a complete ${id} solution`, () => {
+    const needsSolver = id === 'allowance' && !Bun.which('z3');
+    expect(grade(id, source)).toEqual({ verdict: needsSolver ? 'proof' : 'pass' });
     expect(grade(id, `${source}\npub fn extraEntry() -> Nat { 0 }`).verdict).toBe('behavior');
   });
 }

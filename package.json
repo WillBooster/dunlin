@@ -25,6 +25,7 @@
     "lint-fix": "bun wb lint --fix",
     "typecheck": "bun wb typecheck",
     "verify-full": "bun wb verify --full",
+    "test/ci-setup": "sudo apt-get update && sudo apt-get install -y z3 && z3 --version",
     "test/ci": "bun wb test-on-ci",
     "prepare": "(bun lefthook install || true) && (test ! -f .lefthook/normalize-bun-lockfile.sh || bash .lefthook/normalize-bun-lockfile.sh)"
   },

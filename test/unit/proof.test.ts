@@ -24,6 +24,18 @@ test.skipIf(!Bun.which('z3'))('distinguishes reachable underflow, short circuit 
   ]);
 });
 
+test('CLI reports an unknown proof when Z3 is unavailable', () => {
+  const proc = Bun.spawnSync([process.execPath, 'src/cli.ts', '--prove', '-'], {
+    env: { PATH: '' },
+    stdin: Buffer.from('pub fn identity(x: Nat) -> Nat ensures result == x; { x }'),
+  });
+  expect(proc.exitCode).toBe(1);
+  expect(JSON.parse(proc.stdout.toString())).toEqual({
+    ok: false,
+    proofs: [{ target: 'identity', status: 'UNKNOWN', reason: expect.stringContaining('z3') }],
+  });
+});
+
 test('CLI reports a failure for empty proof targets and gives positions for parse errors', () => {
   for (const [input, code] of [
     ['pub fn f()->Nat {1}', undefined],
