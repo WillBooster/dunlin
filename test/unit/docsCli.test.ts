@@ -55,6 +55,9 @@ test('collection arity counts visible arguments and keeps same-named user functi
   const source = 'fn get(x: Nat) -> Nat { x } fn f(m: Map<String,Nat>) -> Nat';
   for (const [call, message, topic] of [
     ['m.get("a", 0)', 'get expects 1 argument(s), got 2', 'collections'],
+    ['emptySet(1)', 'emptySet expects 0 argument(s), got 1', 'collections'],
+    ['m.emptySet()', 'Call emptySet() without a receiver', 'collections'],
+    ['m.emptyMap()', 'Call emptyMap() without a receiver', 'collections'],
     ['m.size(1)', 'size expects 0 argument(s), got 1', 'collections'],
     ['get(1, 2)', 'get expects 1 argument(s), got 2', 'functions'],
     ['size(m, 1)', 'size expects 1 argument(s), got 2', 'collections'],
