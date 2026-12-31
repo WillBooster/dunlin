@@ -1,6 +1,17 @@
 import {
-  type Action, type Arm, type Binding, type Dialect, DunlinError, type Expr, type Field,
-  type Fn, type Machine, type Named, type Position, type Program, type Type,
+  type Action,
+  type Arm,
+  type Binding,
+  type Dialect,
+  DunlinError,
+  type Expr,
+  type Field,
+  type Fn,
+  type Machine,
+  type Named,
+  type Position,
+  type Program,
+  type Type,
 } from './ast';
 import { lex, type Token } from './lexer';
 
@@ -9,17 +20,27 @@ export function parse(source: string, dialect: Dialect = 'next'): Program {
 }
 
 const precedence = new Map([
-  ['||', 1], ['&&', 2],
-  ['==', 3], ['!=', 3],
-  ['<', 4], ['<=', 4], ['>', 4], ['>=', 4],
-  ['+', 5], ['-', 5], ['*', 6],
+  ['||', 1],
+  ['&&', 2],
+  ['==', 3],
+  ['!=', 3],
+  ['<', 4],
+  ['<=', 4],
+  ['>', 4],
+  ['>=', 4],
+  ['+', 5],
+  ['-', 5],
+  ['*', 6],
 ]);
 
 class Parser {
   private cursor = 0;
   private depth = 0;
 
-  constructor(private readonly tokens: Token[], private readonly dialect: Dialect) {}
+  constructor(
+    private readonly tokens: Token[],
+    private readonly dialect: Dialect
+  ) {}
 
   program(): Program {
     const program: Program = { structs: [], enums: [], functions: [], machines: [] };
@@ -74,7 +95,13 @@ class Parser {
     this.expect('init');
     const init = this.classic ? this.assignmentsBlock() : this.values();
     const machine: Machine = {
-      ...name, pub, state, init, actions: [], views: [], invariants: [],
+      ...name,
+      pub,
+      state,
+      init,
+      actions: [],
+      views: [],
+      invariants: [],
     };
     while (!this.take('}')) {
       if (this.take('action')) {
@@ -260,6 +287,7 @@ class Parser {
       const then = this.block();
       this.expect('else');
       const otherwise = this.at('if') ? this.nested(() => this.primary()) : this.block();
+      // oxlint-disable-next-line unicorn/no-thenable -- The AST stores a branch expression, not a Promise callback.
       return { ...position, kind: 'if', condition, then, else: otherwise };
     }
     if (this.take('match')) {

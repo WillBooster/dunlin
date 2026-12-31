@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+
 import { DunlinError } from '../../src/ast';
 import { check } from '../../src/check';
 import { parse } from '../../src/parser';
@@ -38,7 +39,8 @@ test('checks every declaration, expression branch and contract before evaluation
     ['ARITY', 'enum E { A(Nat) } fn f(e: E) -> Nat { match e { A => 1 } }'],
     ['TYPE', 'machine M { state { x: Nat } init {} }'],
     ['NAME', 'machine M { state { x: Nat } init { x: 0 } action f() { next { y: 2 } } }'],
-  ] as const) fails(code, () => check(parse(source, 'next')));
+  ] as const)
+    fails(code, () => check(parse(source, 'next')));
 });
 
 test('private calls enforce contracts, short circuiting avoids Nat underflow', () => {
@@ -107,10 +109,35 @@ test('collections are immutable and use structural keys and unordered equality',
     pub fn same(a: Map<Nat,Bool>, b: Map<Nat,Bool>) -> Bool { a == b }
   `);
   expect(run.call('lookup', [])).toEqual({ tag: 'Some', args: [[1n, 2n]] });
-  expect(run.call('same', [{ map: [[1n, true], [2n, false]] }, { map: [[2n, false], [1n, true]] }])).toBe(true);
+  expect(
+    run.call('same', [
+      {
+        map: [
+          [1n, true],
+          [2n, false],
+        ],
+      },
+      {
+        map: [
+          [2n, false],
+          [1n, true],
+        ],
+      },
+    ])
+  ).toBe(true);
   expect(equal([1n, 2n], [2n, 1n])).toBe(false);
   fails('TYPE', () => run.call('count', [{ set: [1n, 1n] }]));
-  fails('TYPE', () => run.call('same', [{ map: [[1n, true], [1n, false]] }, { map: [] }]));
+  fails('TYPE', () =>
+    run.call('same', [
+      {
+        map: [
+          [1n, true],
+          [1n, false],
+        ],
+      },
+      { map: [] },
+    ])
+  );
 });
 
 test('machine invariants cover inputs, init and simultaneous updates, with terminal rejection', () => {
@@ -143,12 +170,12 @@ test('machine invariants cover inputs, init and simultaneous updates, with termi
 test('bounds arithmetic, nested work and expanded results independently per call', () => {
   const run = runtime(`
     pub fn square(x: Nat) -> Nat { x * x }
-    ${Array.from({ length: 18 }, (_, i) => `fn f${i}() -> Nat { ${i ? `f${i-1}() + f${i-1}()` : '1'} }`).join('\n')}
+    ${Array.from({ length: 18 }, (_, i) => `fn f${i}() -> Nat { ${i ? `f${i - 1}() + f${i - 1}()` : '1'} }`).join('\n')}
     pub fn large() -> Nat { f17() }
     pub fn repeated(s: String) -> List<String> { [s, s, s] }
   `);
   fails('LIMIT', () => run.call('square', [1n << 2048n]));
   fails('LIMIT', () => run.call('large', []));
-  fails('LIMIT', () => run.call('repeated', ['a'.repeat(16000)]));
+  fails('LIMIT', () => run.call('repeated', ['a'.repeat(16_000)]));
   expect(run.call('square', [9n])).toBe(81n);
 });

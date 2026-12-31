@@ -1,5 +1,8 @@
 # Dunlin
 
+[![Test](https://github.com/WillBooster/dunlin/actions/workflows/test.yml/badge.svg)](https://github.com/WillBooster/dunlin/actions/workflows/test.yml)
+[![wbfy](https://img.shields.io/badge/wbfy-22.23.3-1e90ff.svg)](https://github.com/WillBooster/shared/tree/main/packages/wbfy)
+
 Dunlin lets coding agents describe pure calculations and state transitions. The same checked program runs in Bun, feeds a bounded state explorer and supplies arithmetic contracts to a theorem prover.
 
 Start with the [agent reference](docs/agent.md). The [language guide](docs/language.md) explains the grammar, and the [exploration guide](docs/exploration.md) shows how to replay a failing transition.

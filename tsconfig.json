@@ -1,10 +1,18 @@
 {
-  "extends": "@tsconfig/bun/tsconfig.json",
   "compilerOptions": {
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
+    "allowSyntheticDefaultImports": true,
+    "alwaysStrict": true,
+    "esModuleInterop": true,
+    "importHelpers": false,
     "noEmit": true,
-    "skipLibCheck": true
+    "noUncheckedIndexedAccess": true,
+    "resolveJsonModule": true,
+    "rootDir": ".",
+    "skipLibCheck": true,
+    "strict": true,
+    "types": ["bun"]
   },
-  "include": ["src", "benchmarks", "test"]
+  "exclude": ["test/fixtures"],
+  "extends": "@tsconfig/bun/tsconfig.json",
+  "include": ["*.config.mts", "*.config.ts", "benchmarks", "scripts/**/*", "src", "src/**/*", "test", "test/**/*"]
 }

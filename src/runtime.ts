@@ -1,7 +1,7 @@
 import type { Binding, Expr, Fn, Machine, Named, Position, Program, Type } from './ast';
 import { analyze, callsBuiltin } from './check';
 import { arity, byName, fail, shortName } from './types';
-import { Validator, type Fields, type Struct, type Value, type Variant } from './values';
+import { type Fields, type Struct, Validator, type Value, type Variant } from './values';
 
 export { equal, type Fields, type Value } from './values';
 
@@ -37,7 +37,7 @@ export class Runtime {
   step(machine: string, state: Fields, action: string, args: Value[]): Fields | undefined {
     const decl = this.machine(machine);
     const env = this.validate(decl, state);
-    const transition = decl.actions.find(item => item.name === action);
+    const transition = decl.actions.find((item) => item.name === action);
     if (!transition) fail('NAME', `Unknown action '${action}'`, decl);
     const params = this.parameters(transition, args);
     if (decl.terminal && this.expr(decl.terminal, env)) return undefined;
@@ -53,7 +53,7 @@ export class Runtime {
   view(machine: string, state: Fields, name: string, args: Value[]): Value {
     const decl = this.machine(machine);
     const env = this.validate(decl, state);
-    const view = decl.views.find(item => item.name === name);
+    const view = decl.views.find((item) => item.name === name);
     if (!view?.pub) fail('NAME', `Unknown public view '${name}'`, view ?? decl);
     for (const [key, value] of this.parameters(view, args)) env.set(key, value);
     return this.invoke(view, env, true);
@@ -62,7 +62,7 @@ export class Runtime {
   terminal(machine: string, state: Fields): boolean {
     const decl = this.machine(machine);
     const env = this.validate(decl, state);
-    return decl.terminal ? this.expr(decl.terminal, env) as boolean : false;
+    return decl.terminal ? (this.expr(decl.terminal, env) as boolean) : false;
   }
 
   private machine(name: string): Machine {
@@ -108,7 +108,7 @@ export class Runtime {
   }
 
   private bindings(bindings: Binding[], env: Env): Fields {
-    return Object.fromEntries(bindings.map(item => [item.name, this.expr(item.value, env)]));
+    return Object.fromEntries(bindings.map((item) => [item.name, this.expr(item.value, env)]));
   }
 
   private lets(lets: Binding[], env: Env): void {
@@ -125,41 +125,53 @@ export class Runtime {
 
   private evaluate(e: Expr, env: Env): Value {
     switch (e.kind) {
-      case 'literal': return e.value;
-      case 'name': return env.get(e.name) ?? { tag: shortName(e.name), args: [] };
+      case 'literal': {
+        return e.value;
+      }
+      case 'name': {
+        return env.get(e.name) ?? { tag: shortName(e.name), args: [] };
+      }
       case 'unary': {
         const value = this.expr(e.value, env);
         return e.op === '!' ? !value : -(value as bigint);
       }
-      case 'binary': return this.binary(e, env);
+      case 'binary': {
+        return this.binary(e, env);
+      }
       case 'call': {
         const args = e.receiver ? [e.receiver, ...e.args] : e.args;
-        const values = args.map(arg => this.expr(arg, env));
+        const values = args.map((arg) => this.expr(arg, env));
         if (callsBuiltin(e, this.functions)) return this.builtin(e.name, values, e);
         const fn = this.functions.get(e.name);
         if (fn) return this.invoke(fn, new Map(fn.params.map((param, i) => [param.name, values[i]!])), false);
         return { tag: shortName(e.name), args: values };
       }
-      case 'field': return (this.expr(e.base, env) as Struct).fields[e.name]!;
+      case 'field': {
+        return (this.expr(e.base, env) as Struct).fields[e.name]!;
+      }
       case 'record': {
         const base = e.base ? (this.expr(e.base, env) as Struct).fields : {};
         this.budget.spend(e, Object.keys(base).length);
         return { struct: this.types.get(e)!, fields: { ...base, ...this.bindings(e.fields, env) } };
       }
-      case 'list': return e.items.map(item => this.expr(item, env));
-      case 'if': return this.expr(this.expr(e.condition, env) ? e.then : e.else, env);
+      case 'list': {
+        return e.items.map((item) => this.expr(item, env));
+      }
+      case 'if': {
+        return this.expr(this.expr(e.condition, env) ? e.then : e.else, env);
+      }
       case 'match': {
         const value = this.expr(e.value, env) as Variant;
         this.budget.spend(e, e.arms.length);
-        const arm = e.arms.find(item => shortName(item.tag) === value.tag || item.tag === '_')!;
+        const arm = e.arms.find((item) => shortName(item.tag) === value.tag || item.tag === '_')!;
         const local = this.local(env, e);
-        arm.names.forEach((name, i) => {
+        for (const [i, name] of arm.names.entries()) {
           if (name !== '_') local.set(name, value.args[i]!);
-        });
+        }
         return this.expr(arm.body, local);
       }
       case 'block': {
-        if (!e.lets.length) return this.expr(e.value, env);
+        if (e.lets.length === 0) return this.expr(e.value, env);
         const local = this.local(env, e);
         this.lets(e.lets, local);
         return this.expr(e.value, local);
@@ -172,7 +184,7 @@ export class Runtime {
     return new Map(env);
   }
 
-  private binary(e: Extract<Expr, {kind: 'binary'}>, env: Env): Value {
+  private binary(e: Extract<Expr, { kind: 'binary' }>, env: Env): Value {
     const a = this.expr(e.left, env);
     if (e.op === '&&') return a && this.expr(e.right, env);
     if (e.op === '||') return a || this.expr(e.right, env);
@@ -180,18 +192,37 @@ export class Runtime {
     const left = a as bigint;
     const right = b as bigint;
     switch (e.op) {
-      case '==': return this.budget.same(a, b, e);
-      case '!=': return !this.budget.same(a, b, e);
-      case '<': return left < right;
-      case '<=': return left <= right;
-      case '>': return left > right;
-      case '>=': return left >= right;
-      case '+': return left + right;
-      case '*': return left * right;
-      case '-':
+      case '==': {
+        return this.budget.same(a, b, e);
+      }
+      case '!=': {
+        return !this.budget.same(a, b, e);
+      }
+      case '<': {
+        return left < right;
+      }
+      case '<=': {
+        return left <= right;
+      }
+      case '>': {
+        return left > right;
+      }
+      case '>=': {
+        return left >= right;
+      }
+      case '+': {
+        return left + right;
+      }
+      case '*': {
+        return left * right;
+      }
+      case '-': {
         if (left < right && this.types.get(e) === 'Nat') fail('UNDERFLOW', 'Nat subtraction would be negative', e);
         return left - right;
-      default: fail('TYPE', `Unknown operator '${e.op}'`, e);
+      }
+      default: {
+        fail('TYPE', `Unknown operator '${e.op}'`, e);
+      }
     }
   }
 
@@ -199,7 +230,8 @@ export class Runtime {
     if (name === 'emptySet') return { set: [] };
     if (name === 'emptyMap') return { map: [] };
     const [source, key, value] = args;
-    const matches = (item: Value) => this.budget.same(item, key!, at);
+    const matches = (item: Value): boolean => this.budget.same(item, key!, at);
+    // oxlint-disable-next-line typescript/no-misused-spread -- String size counts Unicode code points, matching the language contract.
     if (typeof source === 'string') return BigInt([...source].length);
     if (Array.isArray(source)) {
       if (name === 'size') return BigInt(source.length);
@@ -210,7 +242,7 @@ export class Runtime {
     }
     if (typeof source === 'object' && 'set' in source) {
       if (name === 'size') return BigInt(source.set.length);
-      if (name === 'remove') return { set: source.set.filter(item => !matches(item)) };
+      if (name === 'remove') return { set: source.set.filter((item) => !matches(item)) };
       const found = source.set.some(matches);
       if (name === 'contains') return found;
       return found ? source : { set: [...source.set, key!] };

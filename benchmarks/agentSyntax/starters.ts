@@ -14,8 +14,8 @@ export function renderExample(template: string, dialect: Dialect): string {
   if (dialect === 'next') return template;
   const program = parse(template);
   const tokens = lex(template);
-  const text = tokens.map(token => token.text);
-  const locate = (p: Position) => tokens.findIndex(t => t.line === p.line && t.column === p.column);
+  const text = tokens.map((token) => token.text);
+  const locate = (p: Position) => tokens.findIndex((t) => t.line === p.line && t.column === p.column);
   const closingBrace = (start: number) => {
     let depth = 0;
     for (let i = start; i < tokens.length; i++) {
@@ -58,7 +58,7 @@ export function renderExample(template: string, dialect: Dialect): string {
     }
   }
   if (ts) {
-    for (const fn of [...program.functions, ...program.machines.flatMap(m => m.views)]) {
+    for (const fn of [...program.functions, ...program.machines.flatMap((m) => m.views)]) {
       const start = locate(fn.body);
       text[start] = '{ return';
       text[closingBrace(start) - 1] += ';';
@@ -66,7 +66,9 @@ export function renderExample(template: string, dialect: Dialect): string {
   }
   const keywords: Record<string, string> = ts
     ? { pub: 'export', fn: 'function', '->': ':', '::': '.' }
-    : classic ? { '::': '.', ';': '\n   ' } : {};
+    : classic
+      ? { '::': '.', ';': '\n   ' }
+      : {};
 
   // Edit each line right to left so the original source columns stay valid.
   const lines = template.split('\n');
@@ -86,10 +88,12 @@ export function renderExample(template: string, dialect: Dialect): string {
 }
 
 const starters: Record<string, string> = {
-  shipping: 'pub fn shipping(weight: Nat, rush: Bool) -> Nat { if weight <= 3 { 5 } else { 5 + weight * 2 + (if rush { 7 } else { 0 }) } }',
+  shipping:
+    'pub fn shipping(weight: Nat, rush: Bool) -> Nat { if weight <= 3 { 5 } else { 5 + weight * 2 + (if rush { 7 } else { 0 }) } }',
   mirror: `pub struct Point { x: Int, y: Int }
 pub fn mirror(p: Point) -> Point { Point { x: p.x, y: -p.y } }`,
-  bounds: 'pub fn offset(base: Nat, index: Nat, limit: Nat) -> Nat requires base < index && index <= limit; ensures result <= limit; { index - base }',
+  bounds:
+    'pub fn offset(base: Nat, index: Nat, limit: Nat) -> Nat requires base < index && index <= limit; ensures result <= limit; { index - base }',
   timer: `pub machine Timer {
   state { seconds: Nat, paused: Bool }
   init { seconds: 3, paused: false }

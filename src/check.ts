@@ -2,7 +2,7 @@ import type { Binding, Expr, Field, Fn, Machine, Named, Position, Program, Type 
 import { arity, byName, fail, shortName, splitType, variants } from './types';
 
 type Scope = Map<string, Type>;
-type Call = Extract<Expr, {kind: 'call'}>;
+type Call = Extract<Expr, { kind: 'call' }>;
 const primitives = ['Bool', 'Nat', 'Int', 'String'];
 const generics = ['List', 'Set', 'Map', 'Option', 'Result'];
 const constructors = ['Some', 'None', 'Ok', 'Err'];
@@ -45,7 +45,7 @@ class Checker {
     }
     for (const decl of structs) this.fields(decl.fields);
     for (const decl of enums) {
-      if (!decl.variants.length) fail('TYPE', 'An enum must have at least one variant', decl);
+      if (decl.variants.length === 0) fail('TYPE', 'An enum must have at least one variant', decl);
       for (const variant of byName(decl.variants).values()) {
         if (variant.name === '_') fail('NAME', 'The wildcard cannot be a variant name', variant);
         for (const type of variant.types) this.validate(type, variant);
@@ -82,7 +82,7 @@ class Checker {
     const env = this.fields(fn.params, outer);
     for (const pre of fn.requires) this.expr(pre, env, 'Bool');
     this.expr(fn.body, env, fn.result);
-    if (fn.ensures.length) {
+    if (fn.ensures.length > 0) {
       define(env, 'result', fn.result, fn);
       for (const post of fn.ensures) this.expr(post, env, 'Bool');
     }
@@ -139,19 +139,23 @@ class Checker {
 
   private infer(e: Expr, env: Scope, expected?: Type): Type {
     switch (e.kind) {
-      case 'literal':
+      case 'literal': {
         if (typeof e.value === 'boolean') return 'Bool';
         if (typeof e.value === 'string') return 'String';
         return expected === 'Int' || e.value < 0n ? 'Int' : 'Nat';
-      case 'name':
+      }
+      case 'name': {
         return env.get(e.name) ?? this.construct(e.name, [], env, e, expected);
-      case 'unary':
+      }
+      case 'unary': {
         if (e.op === '!') return this.expr(e.value, env, 'Bool');
         if (e.op !== '-') fail('TYPE', `Unknown operator '${e.op}'`, e);
         numeric(this.expr(e.value, env), e);
         return 'Int';
-      case 'binary':
+      }
+      case 'binary': {
         return this.binary(e, env, expected);
+      }
       case 'call': {
         const args = e.receiver ? [e.receiver, ...e.args] : e.args;
         if (callsBuiltin(e, this.functions)) return this.builtin(e, args, env, expected);
@@ -159,7 +163,7 @@ class Checker {
         if (fn) {
           if (this.current) this.calls.get(this.current)!.add(fn);
           arity(fn.name, args.length, fn.params.length, e);
-          args.forEach((arg, i) => this.expr(arg, env, fn.params[i]!.type));
+          for (const [i, arg] of args.entries()) this.expr(arg, env, fn.params[i]!.type);
           return fn.result;
         }
         if (e.receiver) fail('NAME', `Unknown method '${e.name}'`, e);
@@ -167,7 +171,7 @@ class Checker {
       }
       case 'field': {
         const base = this.expr(e.base, env);
-        const field = this.structs.get(base)?.fields.find(item => item.name === e.name);
+        const field = this.structs.get(base)?.fields.find((item) => item.name === e.name);
         if (!field) fail('NAME', `Unknown field '${e.name}' on ${base}`, e);
         return field.type;
       }
@@ -193,26 +197,28 @@ class Checker {
       case 'match': {
         const type = this.expr(e.value, env);
         const cases = variants(this.program, type);
-        if (!cases.size || !e.arms.length) fail('MATCH', `Expected match arms for an enum, Option or Result, got ${type}`, e);
+        if (cases.size === 0 || e.arms.length === 0)
+          fail('MATCH', `Expected match arms for an enum, Option or Result, got ${type}`, e);
         let result = expected;
         for (const arm of e.arms) {
           const local = new Map(env);
-          if (arm.tag === '_' && cases.size) {
+          if (arm.tag === '_' && cases.size > 0) {
             arity('_', arm.names.length, 0, arm);
             cases.clear();
           } else {
             const tag = shortName(arm.tag);
             const types = cases.get(tag);
-            if (!types || !qualifies(arm.tag, type)) fail('MATCH', `Unexpected or duplicate arm '${arm.tag}' for ${type}`, arm);
+            if (!types || !qualifies(arm.tag, type))
+              fail('MATCH', `Unexpected or duplicate arm '${arm.tag}' for ${type}`, arm);
             cases.delete(tag);
             arity(arm.tag, arm.names.length, types.length, arm);
-            arm.names.forEach((name, i) => {
+            for (const [i, name] of arm.names.entries()) {
               if (name !== '_') define(local, name, types[i]!, arm);
-            });
+            }
           }
           result = this.expr(arm.body, local, result);
         }
-        if (cases.size) fail('MATCH', `Missing match arms for ${[...cases.keys()].join(', ')}`, e);
+        if (cases.size > 0) fail('MATCH', `Missing match arms for ${[...cases.keys()].join(', ')}`, e);
         return result!;
       }
       case 'block': {
@@ -223,7 +229,7 @@ class Checker {
     }
   }
 
-  private binary(e: Extract<Expr, {kind: 'binary'}>, env: Scope, expected?: Type): Type {
+  private binary(e: Extract<Expr, { kind: 'binary' }>, env: Scope, expected?: Type): Type {
     if (['&&', '||'].includes(e.op)) {
       this.expr(e.left, env, 'Bool');
       return this.expr(e.right, env, 'Bool');
@@ -234,7 +240,9 @@ class Checker {
       fail('TYPE', `Unknown operator '${e.op}'`, e);
     }
     // Infer the other operand first when a literal needs context.
-    const reverse = e.left.kind === 'literal' || e.left.kind === 'list' ||
+    const reverse =
+      e.left.kind === 'literal' ||
+      e.left.kind === 'list' ||
       (e.left.kind === 'name' && shortName(e.left.name) === 'None');
     const type = this.expr(reverse ? e.right : e.left, env, arithmetic ? expected : undefined);
     this.expr(reverse ? e.left : e.right, env, type);
@@ -244,7 +252,10 @@ class Checker {
 
   private construct(name: string, args: Expr[], env: Scope, at: Position, expected?: Type): Type {
     const tag = shortName(name);
-    if (constructors.includes(tag) && (!name.includes('::') || name.startsWith('Option::') || name.startsWith('Result::'))) {
+    if (
+      constructors.includes(tag) &&
+      (!name.includes('::') || name.startsWith('Option::') || name.startsWith('Result::'))
+    ) {
       const base = tag === 'Some' || tag === 'None' ? 'Option' : 'Result';
       if (!qualifies(name, base)) fail('NAME', `Unknown constructor '${name}'`, at);
       arity(tag, args.length, tag === 'None' ? 0 : 1, at);
@@ -256,13 +267,14 @@ class Checker {
       if (tag === 'Some') return `Option<${this.expr(args[0]!, env)}>`;
       fail('TYPE', `${tag} needs an expected ${base} type`, at);
     }
-    const matches = this.program.enums.filter(decl => qualifies(name, decl.name) &&
-      decl.variants.some(item => item.name === tag));
-    const decl = matches.find(item => item.name === expected) ?? (matches.length === 1 ? matches[0] : undefined);
+    const matches = this.program.enums.filter(
+      (decl) => qualifies(name, decl.name) && decl.variants.some((item) => item.name === tag)
+    );
+    const decl = matches.find((item) => item.name === expected) ?? (matches.length === 1 ? matches[0] : undefined);
     if (!decl) fail('NAME', `Unknown or ambiguous name '${name}'`, at);
     const types = variants(this.program, decl.name).get(tag)!;
     arity(name, args.length, types.length, at);
-    args.forEach((arg, i) => this.expr(arg, env, types[i]!));
+    for (const [i, arg] of args.entries()) this.expr(arg, env, types[i]!);
     return decl.name;
   }
 
@@ -283,9 +295,11 @@ class Checker {
       this.expr(args[1]!, env, 'Nat');
       return `Option<${key}>`;
     }
-    if ((kind === 'List' && ['append', 'contains'].includes(name)) ||
-        (kind === 'Set' && ['add', 'contains', 'remove'].includes(name)) ||
-        (kind === 'Map' && ['put', 'get', 'remove'].includes(name))) {
+    if (
+      (kind === 'List' && ['append', 'contains'].includes(name)) ||
+      (kind === 'Set' && ['add', 'contains', 'remove'].includes(name)) ||
+      (kind === 'Map' && ['put', 'get', 'remove'].includes(name))
+    ) {
       this.expr(args[1]!, env, key);
       if (name === 'contains') return 'Bool';
       if (name === 'get') return `Option<${value}>`;

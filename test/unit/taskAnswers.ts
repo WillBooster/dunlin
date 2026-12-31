@@ -25,18 +25,27 @@ pub fn overlap(a: Int, b: Int, c: Int, d: Int) -> Int { length(if a > c { a } el
 pub fn rotate(p: Point) -> Point { Point { x: -p.y, y: p.x } }`,
   parcel: `pub enum Parcel { Letter, Box(Nat), Tube(Nat, Nat) }
 pub fn fee(p: Parcel) -> Nat { match p { Parcel::Letter => 2, Parcel::Box(w) => 3 + w, Parcel::Tube(l,d) => 4 + l * d } }`,
-  queue: 'pub fn peek(queue: List<String>, index: Nat) -> Option<String> { if index >= size(queue) { None } else { at(queue, size(queue) - index - 1) } }',
-  roster: 'pub fn attendance(roster: Set<String>, name: String, present: Bool) -> Nat { if present { size(add(roster, name)) } else { size(remove(roster, name)) } }',
-  cache: 'pub fn lookup(cache: Map<String,Nat>, key: String, limit: Nat) -> Result<Nat,String> { match get(cache, key) { None => Err("missing"), Some(n) => if n > limit { Err("large") } else { Ok(n) } } }',
+  queue:
+    'pub fn peek(queue: List<String>, index: Nat) -> Option<String> { if index >= size(queue) { None } else { at(queue, size(queue) - index - 1) } }',
+  roster:
+    'pub fn attendance(roster: Set<String>, name: String, present: Bool) -> Nat { if present { size(add(roster, name)) } else { size(remove(roster, name)) } }',
+  cache:
+    'pub fn lookup(cache: Map<String,Nat>, key: String, limit: Nat) -> Result<Nat,String> { match get(cache, key) { None => Err("missing"), Some(n) => if n > limit { Err("large") } else { Ok(n) } } }',
   route: `${point}
 pub enum Move { Origin, East(Int), North(Int) }
 pub fn move(p: Point, direction: Move) -> Point { match direction { Move::Origin => Point { x: 0, y: 0 }, Move::East(e) => Point { x: p.x + e, ..p }, Move::North(n) => Point { y: p.y + n, ..p } } }`,
-  debit: 'pub fn debit(balance: Nat, amount: Nat) -> Nat requires amount > 0 && amount <= balance; ensures result + amount == balance; { balance - amount }',
-  successor: 'pub fn successor(slot: Nat, count: Nat) -> Nat requires slot < count; ensures (slot + 1 == count && result == 0) || (slot + 1 < count && result == slot + 1); { if slot + 1 == count { 0 } else { slot + 1 } }',
-  discount: 'pub fn discount(price: Nat, coupon: Nat, active: Bool) -> Nat requires price > 0 && (!active || coupon <= price); ensures (active && result + coupon == price) || (!active && result == price); { if active { price - coupon } else { price } }',
-  interval: 'pub fn distance(low: Int, high: Int, x: Int) -> Int requires low <= high; ensures (x < low && x + result == low) || (x > high && high + result == x) || (x >= low && x <= high && result == 0); { if x < low { low - x } else if x > high { x - high } else { 0 } }',
-  transfer: 'pub fn receive(held: Nat, incoming: Nat, capacity: Nat) -> Nat requires held <= capacity && incoming > 0; ensures result <= incoming && held + result <= capacity && (result == incoming || held + result == capacity); { if held + incoming <= capacity { incoming } else { capacity - held } }',
-  remainder: 'pub fn remainder(total: Nat, first: Nat, second: Nat) -> Nat requires first > 0 && second > 0 && first + second <= total; ensures result + first + second == total; { total - first - second }',
+  debit:
+    'pub fn debit(balance: Nat, amount: Nat) -> Nat requires amount > 0 && amount <= balance; ensures result + amount == balance; { balance - amount }',
+  successor:
+    'pub fn successor(slot: Nat, count: Nat) -> Nat requires slot < count; ensures (slot + 1 == count && result == 0) || (slot + 1 < count && result == slot + 1); { if slot + 1 == count { 0 } else { slot + 1 } }',
+  discount:
+    'pub fn discount(price: Nat, coupon: Nat, active: Bool) -> Nat requires price > 0 && (!active || coupon <= price); ensures (active && result + coupon == price) || (!active && result == price); { if active { price - coupon } else { price } }',
+  interval:
+    'pub fn distance(low: Int, high: Int, x: Int) -> Int requires low <= high; ensures (x < low && x + result == low) || (x > high && high + result == x) || (x >= low && x <= high && result == 0); { if x < low { low - x } else if x > high { x - high } else { 0 } }',
+  transfer:
+    'pub fn receive(held: Nat, incoming: Nat, capacity: Nat) -> Nat requires held <= capacity && incoming > 0; ensures result <= incoming && held + result <= capacity && (result == incoming || held + result == capacity); { if held + incoming <= capacity { incoming } else { capacity - held } }',
+  remainder:
+    'pub fn remainder(total: Nat, first: Nat, second: Nat) -> Nat requires first > 0 && second > 0 && first + second <= total; ensures result + first + second == total; { total - first - second }',
   dial: `pub machine Dial {
   state { position: Nat }
   init { position: 0 }
@@ -149,10 +158,12 @@ pub fn move(p: Point, direction: Move) -> Point { match direction { Move::Origin
   invariant capped { water <= 4 && growth <= 3 }
   terminal { growth == 3 }
 }`,
-  shipping: 'pub fn shipping(weight: Nat, rush: Bool) -> Nat { 5 + (if weight > 3 { (weight - 3) * 2 } else { 0 }) + (if rush { 7 } else { 0 }) }',
+  shipping:
+    'pub fn shipping(weight: Nat, rush: Bool) -> Nat { 5 + (if weight > 3 { (weight - 3) * 2 } else { 0 }) + (if rush { 7 } else { 0 }) }',
   mirror: `${point}
 pub fn mirror(p: Point) -> Point { Point { x: -p.x, y: p.y } }`,
-  bounds: 'pub fn offset(base: Nat, index: Nat, limit: Nat) -> Nat requires base <= index && index < limit; ensures result + base == index; { index - base }',
+  bounds:
+    'pub fn offset(base: Nat, index: Nat, limit: Nat) -> Nat requires base <= index && index < limit; ensures result + base == index; { index - base }',
   timer: `pub machine Timer {
   state { seconds: Nat, paused: Bool }
   init { seconds: 3, paused: false }

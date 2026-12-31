@@ -5,7 +5,12 @@ export interface Position {
 }
 
 export class DunlinError extends Error {
-  constructor(readonly code: string, message: string, readonly at: Position, readonly hint?: string) {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly at: Position,
+    readonly hint?: string
+  ) {
     super(message);
   }
 }
@@ -30,19 +35,20 @@ export interface Arm extends Position {
   body: Expr;
 }
 
-export type Expr = Position & (
-  | { kind: 'literal'; value: bigint | boolean | string }
-  | { kind: 'name'; name: string }
-  | { kind: 'unary'; op: string; value: Expr }
-  | { kind: 'binary'; op: string; left: Expr; right: Expr }
-  | { kind: 'call'; name: string; args: Expr[]; receiver?: Expr }
-  | { kind: 'field'; base: Expr; name: string }
-  | { kind: 'record'; name: string; fields: Binding[]; base?: Expr }
-  | { kind: 'list'; items: Expr[] }
-  | { kind: 'if'; condition: Expr; then: Expr; else: Expr }
-  | { kind: 'match'; value: Expr; arms: Arm[] }
-  | { kind: 'block'; lets: Binding[]; value: Expr }
-);
+export type Expr = Position &
+  (
+    | { kind: 'literal'; value: bigint | boolean | string }
+    | { kind: 'name'; name: string }
+    | { kind: 'unary'; op: string; value: Expr }
+    | { kind: 'binary'; op: string; left: Expr; right: Expr }
+    | { kind: 'call'; name: string; args: Expr[]; receiver?: Expr }
+    | { kind: 'field'; base: Expr; name: string }
+    | { kind: 'record'; name: string; fields: Binding[]; base?: Expr }
+    | { kind: 'list'; items: Expr[] }
+    | { kind: 'if'; condition: Expr; then: Expr; else: Expr }
+    | { kind: 'match'; value: Expr; arms: Arm[] }
+    | { kind: 'block'; lets: Binding[]; value: Expr }
+  );
 
 export interface Fn extends Named {
   pub: boolean;

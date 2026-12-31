@@ -27,16 +27,16 @@ Every `requires` clause must hold before evaluation. Each `ensures` clause can u
 
 Operators in decreasing precedence are shown below. Binary operators at the same level group from left to right.
 
-| Level | Operators |
-| --- | --- |
-| Field access and calls | `.` and `()` |
-| Unary | `!` and `-` |
-| Multiplication | `*` |
-| Addition and subtraction | `+` and `-` |
-| Numeric comparison | `<` `<=` `>` `>=` |
-| Structural equality | `==` `!=` |
-| Logical AND | `&&` |
-| Logical OR | `\|\|` |
+| Level                    | Operators         |
+| ------------------------ | ----------------- |
+| Field access and calls   | `.` and `()`      |
+| Unary                    | `!` and `-`       |
+| Multiplication           | `*`               |
+| Addition and subtraction | `+` and `-`       |
+| Numeric comparison       | `<` `<=` `>` `>=` |
+| Structural equality      | `==` `!=`         |
+| Logical AND              | `&&`              |
+| Logical OR               | `\|\|`            |
 
 ## Records and alternatives
 
@@ -77,11 +77,11 @@ pub fn scores() -> Map<String, Nat> {
 
 Updates return a new collection. Give empty collections an expected type through a binding, field, parameter or return type.
 
-| Type | Construction | Operations |
-| --- | --- | --- |
-| `List<T>` | `[1, 2]`, `[]` | `append(value)`, `contains(value)`, `at(index)` |
-| `Set<T>` | `emptySet()` | `add(value)`, `remove(value)`, `contains(value)` |
-| `Map<K, V>` | `emptyMap()` | `put(key, value)`, `remove(key)`, `get(key)` |
+| Type        | Construction   | Operations                                       |
+| ----------- | -------------- | ------------------------------------------------ |
+| `List<T>`   | `[1, 2]`, `[]` | `append(value)`, `contains(value)`, `at(index)`  |
+| `Set<T>`    | `emptySet()`   | `add(value)`, `remove(value)`, `contains(value)` |
+| `Map<K, V>` | `emptyMap()`   | `put(key, value)`, `remove(key)`, `get(key)`     |
 
 List indices start at zero. Both `at` and `get` return an `Option` with `None` for missing entries. `size()` returns a `Nat` for any collection or string. It counts Unicode code points in strings. Equality ignores insertion order for sets and maps.
 

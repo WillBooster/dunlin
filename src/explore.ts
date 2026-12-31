@@ -1,5 +1,5 @@
 import { DunlinError, type Machine, type Program } from './ast';
-import { Runtime, type Fields, type Value } from './runtime';
+import { type Fields, Runtime, type Value } from './runtime';
 import { arity, byName, fail } from './types';
 import { Validator } from './values';
 
@@ -23,7 +23,7 @@ const maxAttempts = 100_000;
 // Exhaustiveness and deadlocks are relative to these concrete action calls.
 export function explore(program: Program, machine: string, inputs: Input[], budget = 10_000): Exploration {
   const runtime = new Runtime(program);
-  const decl = program.machines.find(item => item.pub && item.name === machine);
+  const decl = program.machines.find((item) => item.pub && item.name === machine);
   if (!decl) fail('NAME', `Unknown public machine '${machine}'`, { line: 1, column: 1 });
   if (!Number.isSafeInteger(budget) || budget < 1 || budget > maxStates) {
     fail('BUDGET', `State budget must be an integer from 1 to ${maxStates}`, decl);
@@ -86,7 +86,7 @@ function validateInputs(program: Program, machine: Machine, inputs: Input[]): vo
     const action = actions.get(input.action);
     if (!action) fail('NAME', `Unknown action '${input.action}'`, machine);
     arity(action.name, input.args.length, action.params.length, action);
-    action.params.forEach((param, i) => validator.value(input.args[i]!, param.type, param));
+    for (const [i, param] of action.params.entries()) validator.value(input.args[i]!, param.type, param);
   }
 }
 
@@ -96,7 +96,7 @@ function path(node?: Node): Input[] {
     trace.push(node.via.input);
     node = node.via.parent;
   }
-  return trace.reverse();
+  return trace.toReversed();
 }
 
 // Each key is a typed, self-delimiting sequence. Only unordered values are sorted.
@@ -111,7 +111,9 @@ class StateKeys {
   }
 
   fields(fields: Fields): string {
-    const entries = Object.keys(fields).sort().map(key => this.charge(key) + '=' + this.value(fields[key]!));
+    const entries = Object.keys(fields)
+      .toSorted()
+      .map((key) => this.charge(key) + '=' + this.value(fields[key]!));
     return this.charge('{' + entries.join('') + '}');
   }
 
@@ -119,11 +121,26 @@ class StateKeys {
     if (typeof value === 'boolean') return this.charge(value ? 'T' : 'F');
     if (typeof value === 'bigint') return this.charge('I' + value.toString(16) + ';');
     if (typeof value === 'string') return this.charge('S' + value.length + ':' + value);
-    if (Array.isArray(value)) return this.charge('[' + value.map(item => this.value(item)).join('') + ']');
+    if (Array.isArray(value)) return this.charge('[' + value.map((item) => this.value(item)).join('') + ']');
     if ('struct' in value) return this.charge('R' + value.struct + this.fields(value.fields));
     if ('tag' in value) return this.charge('V' + value.tag + this.value(value.args));
-    if ('set' in value) return this.charge('U[' + value.set.map(item => this.value(item)).sort().join('') + ']');
-    return this.charge('M[' + value.map.map(pair => this.value(pair)).sort().join('') + ']');
+    if ('set' in value)
+      return this.charge(
+        'U[' +
+          value.set
+            .map((item) => this.value(item))
+            .toSorted()
+            .join('') +
+          ']'
+      );
+    return this.charge(
+      'M[' +
+        value.map
+          .map((pair) => this.value(pair))
+          .toSorted()
+          .join('') +
+        ']'
+    );
   }
 
   private charge(text: string): string {

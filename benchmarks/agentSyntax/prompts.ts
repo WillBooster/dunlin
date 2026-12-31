@@ -1,42 +1,45 @@
-import type {Dialect} from '../../src/ast';
-import type {Task} from './tasks';
+import type { Dialect } from '../../src/ast';
+import type { Task } from './tasks';
 
-export const variants = {A:'classic',B:'classic',C:'rust',D:'typescript',E:'next'} as const;
+export const variants = { A: 'classic', B: 'classic', C: 'rust', D: 'typescript', E: 'next' } as const;
 export type Variant = keyof typeof variants;
 
-export function prompt(task:Task,variant:Variant):string {
-  const dialect=variants[variant];
+export function prompt(task: Task, variant: Variant): string {
+  const dialect = variants[variant];
   return `Write a Dunlin program. Respond with source code only. No tools, explanations or Markdown. The task's signature describes names and types, not syntax. Follow this reference.
 
-${guide(dialect,variant==='A')}
+${guide(dialect, variant === 'A')}
 
 Task
 ${task.prompt(dialect)}`;
 }
 
-export function guide(dialect:Dialect,long=false):string {
-  const ts=dialect==='typescript';
-  const classic=dialect==='classic';
-  const visibility=ts?'export':'pub';
-  const keyword=ts?'const':'let';
-  const separator=classic?'':';';
-  const equal=classic?'=':':';
-  const end=classic?'':',';
-  const arrow=ts?':':' ->';
-  const yieldValue=(expr:string)=>ts?`return ${expr};`:expr;
-  const update=dialect==='next'?'next { n: k, old: n }':`n = k${separator}
+export function guide(dialect: Dialect, long = false): string {
+  const ts = dialect === 'typescript';
+  const classic = dialect === 'classic';
+  const visibility = ts ? 'export' : 'pub';
+  const keyword = ts ? 'const' : 'let';
+  const separator = classic ? '' : ';';
+  const equal = classic ? '=' : ':';
+  const end = classic ? '' : ',';
+  const arrow = ts ? ':' : ' ->';
+  const yieldValue = (expr: string) => (ts ? `return ${expr};` : expr);
+  const update =
+    dialect === 'next'
+      ? 'next { n: k, old: n }'
+      : `n = k${separator}
     old = n${separator}`;
-  return `${classic?'Begin with core 1; then a newline. End each binding, contract and assignment with a newline, never a semicolon.':ts?'Use TypeScript-style function declarations, const and return.':'Use Rust-style functions, immutable let bindings ending in ; and trailing expressions. No return.'}
-${visibility} ${ts?'function':'fn'} spend(n: Nat, cost: Nat)${arrow} Nat
+  return `${classic ? 'Begin with core 1; then a newline. End each binding, contract and assignment with a newline, never a semicolon.' : ts ? 'Use TypeScript-style function declarations, const and return.' : 'Use Rust-style functions, immutable let bindings ending in ; and trailing expressions. No return.'}
+${visibility} ${ts ? 'function' : 'fn'} spend(n: Nat, cost: Nat)${arrow} Nat
   requires n >= cost${separator}
   ensures result + cost == n${separator}
 {
   ${keyword} rest = n - cost${separator}
   ${yieldValue('rest')}
 }
-${visibility} ${ts||classic?'type Pair =':'struct Pair'} { x: Int, y: Int }
+${visibility} ${ts || classic ? 'type Pair =' : 'struct Pair'} { x: Int, y: Int }
 ${visibility} enum Item { Empty, Full(Nat) }
-Construct Pair { x: 1, y: 2 }. Use if b { x } else { y } and match v { Empty => 0, Full(n) => n }. Qualify variants with Item${classic||ts?'.':'::'}Empty.
+Construct Pair { x: 1, y: 2 }. Use if b { x } else { y } and match v { Empty => 0, Full(n) => n }. Qualify variants with Item${classic || ts ? '.' : '::'}Empty.
 Nat (unsigned), Int (signed), Bool, String, Option<T> (Some(x), None), Result<T,E> (Ok(x), Err(e)). No mixing numeric types. + - * == != < <= > >= ! && ||. No loops, mutation or recursion. No implicit names.
 List<T> [1,2] has .at(i), .append(x). Set<T> emptySet() has .add(x), .contains(x). Map<K,V> emptyMap() has .get(k), .put(k,v). Sets and maps have .remove(key). Lookups yield Option. All support .size(). Updates return new values.
 ${visibility} machine Meter {
@@ -54,7 +57,7 @@ ${visibility} machine Meter {
   invariant ordered { old <= n }
   terminal { n == 10 }
 }
-Read fields by bare name. Every update reads the pre-action state. Omitted fields persist. False guards and terminal states reject actions.${long?'\n'+details:''}`;
+Read fields by bare name. Every update reads the pre-action state. Omitted fields persist. False guards and terminal states reject actions.${long ? '\n' + details : ''}`;
 }
 
 const details = `The file is a self-contained program. A function or view starts with its visibility, keyword, declared name, parameter list and result type. Each parameter has a name, a colon and its type. Separate parameters with commas. Use no semicolons after the header. Write contracts before the function body. Each requires clause must hold for accepted arguments. Every ensures clause must hold of the returned result. Each contract occupies its own line. Internal calls check contracts too.
