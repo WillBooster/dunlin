@@ -12,7 +12,9 @@ const response = z.object({
   guide: z.string().optional(),
   docs: z.string().optional(),
   usage: z.string().optional(),
-  diagnostics: z.array(z.object({ code: z.string(), docs: z.string(), hint: z.string().optional() })).optional(),
+  diagnostics: z
+    .array(z.object({ code: z.string(), message: z.string(), docs: z.string(), hint: z.string().optional() }))
+    .optional(),
 });
 
 test('finds a topic without dumping the reference or depending on the working directory', () => {
@@ -30,7 +32,7 @@ test('invalid lookups lead to a valid parent or the index', () => {
     [['constructor'], 'dunlinc docs'],
     [[''], 'dunlinc docs'],
   ] as const) {
-    expect(cli(['docs', ...argv], 1).diagnostics).toEqual([{ code: 'INPUT', docs: command }]);
+    expect(cli(['docs', ...argv], 1).diagnostics).toMatchObject([{ code: 'INPUT', docs: command }]);
   }
 });
 
@@ -53,9 +55,18 @@ test('failed verification points to report interpretation and failures during ex
   const source = 'pub machine Shelf { state {} action order(n: Nat) { requires false; next {} } }';
   expect(cli(['--verify', '-', domain], 1, source).docs).toBe('dunlinc docs verification.report');
   const fn = 'pub fn f(n: Nat) -> Nat requires n > 0; { n }';
-  expect(cli(['--call', '-', 'f', '[0]'], 1, fn).diagnostics).toEqual([
+  expect(cli(['--call', '-', 'f', '[0]'], 1, fn).diagnostics).toMatchObject([
     { code: 'PRECONDITION', docs: 'dunlinc docs contracts' },
   ]);
+});
+
+test('unsupported complex CLI arguments get a short actionable error', () => {
+  const source = 'pub fn f(x: Map<String,Nat>) -> Nat { x.size() }';
+  const message = cli(['--call', '-', 'f', '[{"stock":3}]'], 1, source);
+  expect(message.diagnostics).toMatchObject([
+    { code: 'INPUT', docs: 'dunlinc docs diagnostics.inputs', message: expect.stringContaining('JSON array') },
+  ]);
+  expect(cli(['docs', 'diagnostics.inputs']).guide).toContain('collections');
 });
 
 function cli(args: string[], status = 0, input = ''): z.infer<typeof response> {

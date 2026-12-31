@@ -192,6 +192,14 @@ Start with `dunlinc --check FILE`. Read the first diagnostic's location, message
 - `INVARIANT` — see `dunlinc docs machines.invariants`.
 - `LIMIT` — see `dunlinc docs syntax.limits`.
 
+### Inputs
+
+Use `-` as the source path to read stdin, for example `dunlinc --check -`. Use `dunlinc --call FILE FUNCTION JSON_ARRAY` to call a public function.
+
+Pass a JSON array of booleans, strings and safe integers. For an exact integer use `{"integer":"9007199254740993"}`. The CLI cannot pass records, enums or collections as arguments. For these, call the function from Dunlin or use the TypeScript API.
+
+For example, save the function from `dunlinc docs contracts` in `stock.dunlin` and run `dunlinc --call stock.dunlin remaining '[7,3]'`. The result is `{"integer":"4"}`.
+
 ## Edits
 
 Read the public declarations with `dunlinc --inspect FILE`. Preserve signatures and invariants. Use Rust expressions with immutable `let` bindings and a trailing value. Guard `Nat` subtraction. Every `next` field reads the old state. Run `dunlinc --check FILE` after editing. For proof or state exploration see `dunlinc docs verification`.

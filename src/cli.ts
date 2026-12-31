@@ -111,6 +111,23 @@ async function readDocs(topic?: string, extra?: string): Promise<void> {
   output({ ok: true, guide });
 }
 
+function inputFailure(error: unknown, mode?: string): void {
+  const docs = mode === '--verify' ? 'dunlinc docs verification' : 'dunlinc docs diagnostics.inputs';
+  let message = error instanceof Error ? error.message : String(error);
+  if (error instanceof z.ZodError) {
+    const path = error.issues[0]?.path.join('.') || 'root';
+    if (mode === '--call')
+      message = `Invalid arguments at ${path}. Use a JSON array of booleans, strings, safe integers or {"integer":"123"}.`;
+    else if (mode === '--verify') message = `Invalid domain at ${path}. Check machine, inputs and optional budget.`;
+    else
+      return output({
+        ok: false,
+        diagnostics: [{ code: 'INPUT', message: 'Unknown help topic', docs: 'dunlinc docs' }],
+      });
+  }
+  output({ ok: false, diagnostics: [{ code: 'INPUT', message, docs }] });
+}
+
 function output(data: { ok: boolean; [key: string]: unknown }): void {
   console.log(JSON.stringify(data, (_, v: unknown) => (typeof v === 'bigint' ? { integer: String(v) } : v)));
   if (!data.ok) process.exitCode = 1;
@@ -128,15 +145,5 @@ try {
         { code: error.code, line, column, message: error.message, hint: error.hint, docs: `dunlinc docs ${topic}` },
       ],
     });
-  } else
-    output({
-      ok: false,
-      diagnostics: [
-        {
-          code: 'INPUT',
-          message: error instanceof Error ? error.message : String(error),
-          docs: Bun.argv[2] === '--verify' ? 'dunlinc docs verification' : 'dunlinc docs',
-        },
-      ],
-    });
+  } else inputFailure(error, Bun.argv[2]);
 }

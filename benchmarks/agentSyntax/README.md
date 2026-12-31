@@ -57,3 +57,7 @@ bun benchmarks/agentSyntax/compare.ts .tmp/measured.wasm
 ```
 
 The checker starts with the 36 reference programs. Supply a directory as a second argument to include additional valid `.dunlin` files. For each token the checker tries deletion, duplication and replacement with a contextual keyword or a comma. It deduplicates the resulting sources and compares syntax acceptance. Mutations that exceed Dunlin's parsing limits count as `limited` and receive no syntax verdict. A Tree-sitter tree with recovery errors counts as rejection. Any disagreement produces a failing exit code and the first ten mismatches go to stderr. This comparison checks acceptance only. It does not compare tree structure, types or behavior.
+
+## Finding a topic
+
+The [documentation experiment](navigation.md) lets agents discover topics and invoke the CLI while writing a solution. It counts the input from those lookups separately from the initial prompt.
