@@ -40,6 +40,10 @@ test('compiler errors identify a topic that the CLI can open', () => {
   for (const [source, code, topic] of [
     ['fn f() -> Nat { f() }', 'RECURSION', 'syntax'],
     ['fn f(x: Int) -> Nat { x }', 'TYPE', 'types.numeric'],
+    ['fn f() -> List<Nat> { Vec::new() }', 'NAME', 'collections'],
+    ['fn f() -> Option<Nat> { Option::Missing() }', 'NAME', 'data'],
+    ['fn f(n: Nat) -> Nat { n.min(1) }', 'NAME', 'types.numeric'],
+    ['fn f(n: Nat) -> Nat { min(n, 1) }', 'NAME', 'functions'],
     ['fn f(xs: List<Nat>) -> Nat { xs.len() }', 'NAME', 'collections'],
     ['fn f(xs: List<Nat>) -> Nat { xs.length }', 'NAME', 'collections'],
     ['fn f(s: String) -> Nat { s.length }', 'NAME', 'types'],

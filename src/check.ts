@@ -230,7 +230,10 @@ class Checker {
       for (const [i, arg] of args.entries()) this.expr(arg, env, fn.params[i]!.type);
       return fn.result;
     }
-    if (e.receiver) fail('NAME', `Unknown method '${e.name}'`, e, 'collections');
+    if (e.receiver) {
+      const base = this.expr(e.receiver, env);
+      fail('NAME', `Unknown method '${e.name}'`, e, typeTopic(base));
+    }
     return this.construct(e.name, args, env, e, expected);
   }
 
@@ -293,7 +296,7 @@ class Checker {
     return arithmetic ? type : 'Bool';
   }
 
-  private construct(name: string, args: Expr[], env: Scope, at: Position, expected?: Type): Type {
+  private construct(name: string, args: Expr[], env: Scope, at: Node<'call' | 'name'>, expected?: Type): Type {
     const tag = shortName(name);
     if (constructors.includes(tag) && (qualifies(name, 'Option') || qualifies(name, 'Result'))) {
       return this.genericConstructor(name, tag, args, env, at, expected);
@@ -303,13 +306,23 @@ class Checker {
     );
     const decl = matches.find((item) => item.name === expected) ?? (matches.length === 1 ? matches[0] : undefined);
     if (!decl) {
-      const topic = name.includes('::') || matches.length > 0 ? 'data' : this.current ? 'syntax.names' : 'machines';
+      const topic = matches.length > 0 ? 'data' : this.unresolvedTopic(at);
       fail('NAME', `Unknown or ambiguous name '${name}'`, at, topic);
     }
     const types = variants(this.program, decl.name).get(tag)!;
     arity(name, args.length, types.length, at, 'data');
     for (const [i, arg] of args.entries()) this.expr(arg, env, types[i]!);
     return decl.name;
+  }
+
+  private unresolvedTopic(at: Node<'call' | 'name'>): string {
+    if (at.name.includes('::')) {
+      const owner = at.name.split('::')[0]!;
+      if (reserved.has(owner) || this.structs.has(owner) || this.enums.has(owner)) return typeTopic(owner);
+      return at.kind === 'call' ? 'collections' : 'data';
+    }
+    if (at.kind === 'call') return 'functions';
+    return this.current ? 'syntax.names' : 'machines';
   }
 
   private genericConstructor(name: string, tag: string, args: Expr[], env: Scope, at: Position, expected?: Type): Type {
@@ -352,7 +365,7 @@ export function callsBuiltin(call: Node<'call'>, functions: Map<string, Fn>): bo
 
 function typeTopic(...types: Type[]): string {
   const names = types.map((type) => splitType(type)[0]);
-  if (names.includes('Nat') && names.includes('Int')) return 'types.numeric';
+  if (names.every((name) => name === 'Nat' || name === 'Int')) return 'types.numeric';
   const compound = names.filter((name) => !primitives.includes(name));
   if (compound.some((name) => !['List', 'Map', 'Set'].includes(name))) return 'data';
   return compound.length > 0 ? 'collections' : 'types';

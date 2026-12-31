@@ -33,6 +33,8 @@ pub fn lower(a: Nat, b: Nat) -> Nat {
 }
 ```
 
+Declare helpers such as `lower` yourself. For built-in operations such as list construction see `dunlinc docs collections`.
+
 End each immutable `let` with a semicolon. Use `let price: Int = 10;` to guide inference. No shadowing, `return` or final semicolon.
 
 ## Contracts
@@ -74,7 +76,7 @@ Write calls as `f(x, y)` or `x.f(y)`. If a function shares a name with a built-i
 
 ### Numeric
 
-`Nat` holds nonnegative integers. Subtracting a larger value raises `UNDERFLOW`. Guard the operation with `if` or `requires` before evaluating it. `Int` holds signed integers. Decimal literals default to `Nat` unless the context expects `Int`. Unary minus produces `Int`. Arithmetic operands must have the same type.
+`Nat` holds nonnegative integers. Subtracting a larger value raises `UNDERFLOW`. Guard the operation with `if` or `requires` before evaluating it. `Int` holds signed integers. Decimal literals default to `Nat` unless the context expects `Int`. Unary minus produces `Int`. Arithmetic operands must have the same type. Numbers have no built-in methods. Use `if a < b { a } else { b }` for the minimum.
 
 ```dunlin
 pub fn distance(x: Nat, y: Nat) -> Nat {
@@ -134,7 +136,7 @@ pub fn firstOrZero(values: List<Nat>) -> Nat {
 - `Set<T>` uses `emptySet()`, `.add(x)`, `.contains(x)`.
 - `Map<K,V>` uses `emptyMap()`, `.get(k)`, `.put(k,v)`.
 
-Lookups yield `Option`. Updates return new values. Sets and maps have `.remove(k)`. All have `.size()`, as does `String`.
+These constructors correspond to Rust’s `::new()`. Lookups yield `Option`. Updates return new values. Sets and maps have `.remove(k)`. All have `.size()`, as does `String`.
 
 ### Construction
 
