@@ -91,6 +91,11 @@ test('checks both directions of drift and missing readings', () => {
   expect(grade('readings', solutions.readings.replace('None => None', 'None => Some(0)')).verdict).toBe('behavior');
 });
 
+test('rejects an allowance guard that counts prior usage toward a positive request', () => {
+  const source = solutions.allowance.replace('request > 0', 'used + request > 0');
+  expect(grade('allowance', source).verdict).toBe('behavior');
+});
+
 test('rejects weak postconditions and uses proof for unsampled inputs', () => {
   const claim = 'result == if used + request > cap { cap - used } else { request }';
   expect(grade('allowance', solutions.allowance.replace(claim, 'result <= request')).verdict).toBe('behavior');

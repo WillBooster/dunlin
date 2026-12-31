@@ -59,7 +59,11 @@ const functions: FunctionProblem[] = [
     ],
     rejected: [
       [10n, 11n, 1n],
+      [10n, 11n, 0n],
       [8n, 0n, 0n],
+      [8n, 3n, 0n],
+      [8n, 8n, 0n],
+      [0n, 1n, 1n],
       [0n, 0n, 0n],
     ],
   },
