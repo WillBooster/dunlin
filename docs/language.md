@@ -185,15 +185,14 @@ A machine may omit `terminal` or supply one Boolean condition. A true condition 
 
 ## Diagnostics
 
-Start with `dunlinc --check FILE`. Read the first diagnostic's location, message and suggested documentation topic.
+- `fn f(x: Nat) -> Nat { let y = x; y }` ends in a value. No shadowing, loops or recursion. Supply all arguments. `x.f(y)` supplies `x` first.
+- `Nat` unsigned, `Int` signed, `Bool`, `String`. No conversions. `+ - *` need equal numeric types. `== != < <= > >= ! && ||`. Minimum via `if a < b { a } else { b }`.
+- `List<T>` uses `[a,b]` `.at(i)` `.append(x)` `.contains(x)`. `Set<T>` uses `emptySet()` `.add(x)` `.contains(x)` `.remove(x)`. `Map<K,V>` uses `emptyMap()` `.get(k)` `.put(k,v)` `.remove(k)`. All and strings support `.size()`.
+- Unwrap lookups with `match o { Some(x) => x, None => y }`. Annotate empty collections. Use `let o: Option<Nat> = None;` and `Result<T,E>` for `Ok(x)`, `Err(e)`.
+- Structs need all fields or `P { x: 1, ..p }`. Enum `E::A(1)`.
+- Read bare state names. End actions with `next { x: x + 1 }`.
 
-- `PARSE` — check delimiters with `dunlinc docs syntax`.
-- `NAME` — check methods in `collections`, fields in `data`, state in `machines` or bindings in `syntax.names`.
-- `DUPLICATE` or `ARITY` — check names and parameter counts.
-- `TYPE`, `MATCH` or `UNDERFLOW` — check annotations, missing cases and unsigned subtraction.
-- `PRECONDITION` or `POSTCONDITION` — see `dunlinc docs contracts`.
-- `INVARIANT` — see `dunlinc docs machines.invariants`.
-- `LIMIT` — see `dunlinc docs syntax.limits`.
+No built-in `min`, `/`, `%`, `as`, `mut`, `return`, `xs[i]`, `Vec` or `X::new()`.
 
 ### Inputs
 

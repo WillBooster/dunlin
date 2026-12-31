@@ -9,7 +9,7 @@ For a checkout, run `bun run dunlinc docs`. With the binary on PATH, a project's
 
 > Use `dunlinc docs` to learn Dunlin.
 
-The command returns a short index. Pick a topic such as `dunlinc docs machines`, or jump directly to `dunlinc docs machines.next`. The `guide` field contains just that page and links to its details. A compiler diagnostic's `docs` field suggests a command to run. For example, mixing signed and unsigned integers points to `dunlinc docs types.numeric`.
+The command returns a short index. Pick a topic such as `dunlinc docs machines`, or jump directly to `dunlinc docs machines.next`. The `guide` field contains just that page and links to its details. A compiler diagnostic's `docs` field suggests a command to run. Common syntax and type errors open a compact repair guide with `dunlinc docs diagnostics`.
 
 The CLI embeds the [language guide](docs/language.md) and [exploration guide](docs/exploration.md) for offline use. The [compact reference](docs/agent.md) fits in a single prompt.
 

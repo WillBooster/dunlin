@@ -26,16 +26,11 @@ dunlinc --help-topic TOPIC (legacy)
 Use - for stdin. Results are JSON.`;
 
 const references = new Map([
-  ['PARSE', 'syntax'],
-  ['TYPE', 'types'],
   ['UNDERFLOW', 'types.numeric'],
   ['PRECONDITION', 'contracts'],
   ['POSTCONDITION', 'contracts'],
   ['INVARIANT', 'machines.invariants'],
   ['MATCH', 'data.match'],
-  ['ARITY', 'functions'],
-  ['RECURSION', 'syntax'],
-  ['DUPLICATE', 'syntax.names'],
   ['LIMIT', 'syntax.limits'],
   ['BUDGET', 'verification'],
 ]);

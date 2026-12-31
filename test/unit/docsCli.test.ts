@@ -38,25 +38,12 @@ test('invalid lookups lead to a valid parent or the index', () => {
 
 test('compiler errors identify a topic that the CLI can open', () => {
   for (const [source, code, topic] of [
-    ['fn f() -> Nat { f() }', 'RECURSION', 'syntax'],
-    ['fn f(x: Int) -> Nat { x }', 'TYPE', 'types.numeric'],
-    ['fn f() -> List<Nat> { Vec::new() }', 'NAME', 'collections'],
-    ['fn f() -> Option<Nat> { Option::Missing() }', 'NAME', 'data'],
-    ['fn f(n: Nat) -> Nat { n.min(1) }', 'NAME', 'types.numeric'],
-    ['fn f(n: Nat) -> Nat { min(n, 1) }', 'NAME', 'functions'],
-    ['fn f(xs: List<Nat>) -> Nat { xs.len() }', 'NAME', 'collections'],
-    ['fn f(xs: List<Nat>) -> Nat { xs.length }', 'NAME', 'collections'],
-    ['fn f(s: String) -> Nat { s.length }', 'NAME', 'types'],
-    ['fn f(xs: Vec<Nat>) -> Nat { 0 }', 'TYPE', 'collections'],
-    ['fn f(xs: List<Nat>) -> Nat { xs.at(0) }', 'TYPE', 'data'],
-    ['fn f() -> Nat { let x = None; 0 }', 'TYPE', 'data'],
-    ['struct P { x: Nat } fn f(p: P) -> Nat { p.y }', 'NAME', 'data'],
-    ['struct P { x: Nat, y: Nat } fn f() -> P { P { x: 1 } }', 'TYPE', 'data'],
-    ['machine M { state { a: Nat = 0 } action b() { next { a: state.a } } }', 'NAME', 'machines'],
-    ['fn f() -> Nat { let x = []; 0 }', 'TYPE', 'collections'],
+    ['fn f() -> Nat { f() }', 'RECURSION', 'diagnostics'],
+    ['fn f(x: Int) -> Nat { x }', 'TYPE', 'diagnostics'],
+    ['fn f(xs: List<Nat>) -> Nat { xs.len() }', 'NAME', 'diagnostics'],
+    ['fn f(xs: List<Nat>) -> Nat { xs[0] }', 'PARSE', 'diagnostics'],
     ['fn f(v: Option<Nat>) -> Nat { match v { None => 0 } }', 'MATCH', 'data.match'],
     ['machine M { state {} action a() {} }', 'PARSE', 'machines.next'],
-    ['fn f() -> Bool { true;', 'PARSE', 'syntax'],
   ] as const) {
     const diagnostic = cli(['--check', '-'], 1, source).diagnostics?.[0];
     expect(diagnostic).toMatchObject({ code, docs: `dunlinc docs ${topic}` });
@@ -66,17 +53,17 @@ test('compiler errors identify a topic that the CLI can open', () => {
 
 test('collection arity counts visible arguments and keeps same-named user functions distinct', () => {
   const source = 'fn get(x: Nat) -> Nat { x } fn f(m: Map<String,Nat>) -> Nat';
-  for (const [call, message, topic] of [
-    ['m.get("a", 0)', 'get expects 1 argument(s), got 2', 'collections'],
-    ['emptySet(1)', 'emptySet expects 0 argument(s), got 1', 'collections'],
-    ['m.emptySet()', 'Call emptySet() without a receiver', 'collections'],
-    ['m.emptyMap()', 'Call emptyMap() without a receiver', 'collections'],
-    ['m.size(1)', 'size expects 0 argument(s), got 1', 'collections'],
-    ['get(1, 2)', 'get expects 1 argument(s), got 2', 'functions'],
-    ['size(m, 1)', 'size expects 1 argument(s), got 2', 'collections'],
+  for (const [call, message] of [
+    ['m.get("a", 0)', 'get expects 1 argument(s), got 2'],
+    ['emptySet(1)', 'emptySet expects 0 argument(s), got 1'],
+    ['m.emptySet()', 'Call emptySet() without a receiver'],
+    ['m.emptyMap()', 'Call emptyMap() without a receiver'],
+    ['m.size(1)', 'size expects 0 argument(s), got 1'],
+    ['get(1, 2)', 'get expects 1 argument(s), got 2'],
+    ['size(m, 1)', 'size expects 1 argument(s), got 2'],
   ]) {
     expect(cli(['--check', '-'], 1, `${source} { ${call} }`).diagnostics).toMatchObject([
-      { code: 'ARITY', message, docs: `dunlinc docs ${topic}` },
+      { code: 'ARITY', message, docs: 'dunlinc docs diagnostics' },
     ]);
   }
 });
@@ -102,7 +89,7 @@ test('invalid arguments point to the input format while source errors keep their
     { code: 'TYPE', docs: 'dunlinc docs diagnostics.inputs' },
   ]);
   expect(cli(call, 1, 'pub fn f(n: Nat) -> Int { n }').diagnostics).toMatchObject([
-    { code: 'TYPE', docs: 'dunlinc docs types.numeric' },
+    { code: 'TYPE', docs: 'dunlinc docs diagnostics' },
   ]);
 });
 
