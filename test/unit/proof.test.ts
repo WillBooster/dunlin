@@ -26,7 +26,7 @@ test.skipIf(!Bun.which('z3'))('distinguishes reachable underflow, short circuit 
 
 test('CLI reports an unknown proof when Z3 is unavailable', () => {
   const proc = Bun.spawnSync([process.execPath, 'src/cli.ts', '--prove', '-'], {
-    env: { PATH: '' },
+    env: { PATH: '/dev/null' },
     stdin: Buffer.from('pub fn identity(x: Nat) -> Nat ensures result == x; { x }'),
   });
   expect(proc.exitCode).toBe(1);
