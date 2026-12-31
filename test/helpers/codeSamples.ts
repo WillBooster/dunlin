@@ -4,7 +4,7 @@ export function codeSamples(markdown: string, language: string): string[] {
     code(value, meta) {
       if (meta?.language === language) samples.push(value);
       return '';
-    }
+    },
   });
   return samples;
 }

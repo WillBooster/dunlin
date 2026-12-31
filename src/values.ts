@@ -1,10 +1,26 @@
 import type { Field, Position, Program, Type } from './ast';
 import { fail, splitType, variants } from './types';
 
-export type Fields = { [name: string]: Value };
-export type Variant = { tag: string; args: Value[] };
-export type Struct = { struct: string; fields: Fields };
-export type Value = boolean | bigint | string | Value[] | Variant | Struct | { set: Value[] } | { map: [Value, Value][] };
+export interface Fields {
+  [name: string]: Value;
+}
+export interface Variant {
+  tag: string;
+  args: Value[];
+}
+export interface Struct {
+  struct: string;
+  fields: Fields;
+}
+export type Value =
+  | boolean
+  | bigint
+  | string
+  | Value[]
+  | Variant
+  | Struct
+  | { set: Value[] }
+  | { map: [Value, Value][] };
 
 const maxInteger = 1n << 4096n;
 const origin = { line: 1, column: 1 };
@@ -56,16 +72,21 @@ export class Budget {
     if (Array.isArray(b)) return false;
     if ('tag' in a) return 'tag' in b && a.tag === b.tag && this.same(a.args, b.args, at);
     if ('struct' in a) {
-      return 'struct' in b && a.struct === b.struct &&
+      return (
+        'struct' in b &&
+        a.struct === b.struct &&
         Object.keys(a.fields).length === Object.keys(b.fields).length &&
-        Object.entries(a.fields).every(([k, v]) => Object.hasOwn(b.fields, k) && this.same(v, b.fields[k]!, at));
+        Object.entries(a.fields).every(([k, v]) => Object.hasOwn(b.fields, k) && this.same(v, b.fields[k]!, at))
+      );
     }
     if ('set' in a) {
-      return 'set' in b && a.set.length === b.set.length &&
-        a.set.every(v => b.set.some(w => this.same(v, w, at)));
+      return 'set' in b && a.set.length === b.set.length && a.set.every((v) => b.set.some((w) => this.same(v, w, at)));
     }
-    return 'map' in b && a.map.length === b.map.length &&
-      a.map.every(pair => b.map.some(other => this.same(pair, other, at)));
+    return (
+      'map' in b &&
+      a.map.length === b.map.length &&
+      a.map.every((pair) => b.map.some((other) => this.same(pair, other, at)))
+    );
   }
 }
 
@@ -92,20 +113,27 @@ export class Validator extends Budget {
   private matches(value: Value, type: Type, at: Position): boolean {
     const [name, [key, item]] = splitType(type);
     switch (name) {
-      case 'Bool': return typeof value === 'boolean';
-      case 'String': return typeof value === 'string';
-      case 'Int': return typeof value === 'bigint';
-      case 'Nat': return typeof value === 'bigint' && value >= 0n;
-      case 'List':
+      case 'Bool': {
+        return typeof value === 'boolean';
+      }
+      case 'String': {
+        return typeof value === 'string';
+      }
+      case 'Int': {
+        return typeof value === 'bigint';
+      }
+      case 'Nat': {
+        return typeof value === 'bigint' && value >= 0n;
+      }
+      case 'List': {
         if (!Array.isArray(value)) return false;
         for (const entry of value) this.value(entry, key!, at);
         return true;
+      }
       case 'Set':
       case 'Map': {
         if (!object(value) || Object.keys(value).length !== 1) return false;
-        const entries = name === 'Set'
-          ? 'set' in value && value.set
-          : 'map' in value && value.map;
+        const entries = name === 'Set' ? 'set' in value && value.set : 'map' in value && value.map;
         if (!Array.isArray(entries)) return false;
         const keys: Value[] = [];
         for (const entry of entries) {
@@ -116,14 +144,14 @@ export class Validator extends Budget {
             this.value(entry[1]!, item!, at);
           }
           this.value(k, key!, at);
-          if (keys.some(other => this.same(k, other, at))) return false;
+          if (keys.some((other) => this.same(k, other, at))) return false;
           keys.push(k);
         }
         return true;
       }
       default: {
         if (!object(value) || Object.keys(value).length !== 2) return false;
-        const decl = this.program.structs.find(s => s.name === name);
+        const decl = this.program.structs.find((s) => s.name === name);
         if (decl) {
           if (!('struct' in value) || value.struct !== name) return false;
           this.fields(value.fields, decl.fields, at);
@@ -132,7 +160,7 @@ export class Validator extends Budget {
         if (!('tag' in value) || !Array.isArray(value.args)) return false;
         const types = variants(this.program, type).get(value.tag);
         if (!types || types.length !== value.args.length) return false;
-        types.forEach((arg, i) => this.value(value.args[i]!, arg, at));
+        for (const [i, arg] of types.entries()) this.value(value.args[i]!, arg, at);
         return true;
       }
     }
@@ -140,6 +168,10 @@ export class Validator extends Budget {
 }
 
 function object(value: unknown): value is object {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) &&
-    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
+  );
 }

@@ -5,21 +5,40 @@
   "description": "Executable contracts and state machines for coding agents",
   "license": "Apache-2.0",
   "author": "WillBooster Inc.",
-  "repository": { "type": "git", "url": "git+https://github.com/WillBooster/dunlin.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WillBooster/dunlin.git"
+  },
+  "bin": {
+    "dunlinc": "./src/cli.ts"
+  },
   "type": "module",
   "exports": "./src/index.ts",
-  "bin": { "dunlinc": "./src/cli.ts" },
   "scripts": {
     "dunlinc": "bun src/cli.ts",
     "experiment": "bun benchmarks/agentSyntax/run.ts",
-    "test": "bun test",
-    "verify": "tsc --noEmit"
+    "test": "bun wb test",
+    "verify": "bun wb verify",
+    "cleanup": "bun wb lint --fix --format",
+    "format": "bun wb lint --format",
+    "lint": "bun wb lint",
+    "lint-fix": "bun wb lint --fix",
+    "typecheck": "bun wb typecheck",
+    "verify-full": "bun wb verify --full",
+    "test/ci": "bun wb test-on-ci",
+    "prepare": "(bun lefthook install || true) && (test ! -f .lefthook/normalize-bun-lockfile.sh || bash .lefthook/normalize-bun-lockfile.sh)"
   },
-  "dependencies": { "zod": "4.6.7" },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
   "devDependencies": {
-    "@types/bun": "1.5.0",
     "@tsconfig/bun": "1.0.12",
-    "typescript": "7.1.2",
-    "js-tiktoken": "1.0.21"
+    "@types/bun": "1.5.0",
+    "@willbooster/oxlint-config": "1.4.9",
+    "@willbooster/wb": "26.0.10",
+    "js-tiktoken": "1.0.21",
+    "lefthook": "2.3.3",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000"
   }
 }

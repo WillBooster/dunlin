@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
+
 import { type Dialect, DunlinError } from '../../src/ast';
 import { parse } from '../../src/parser';
 import { Runtime } from '../../src/runtime';
-import { codeSamples } from '../codeSamples';
+import { codeSamples } from '../helpers/codeSamples';
 
 const programs: Record<Dialect, string> = {
   next: `
@@ -73,12 +74,6 @@ const programs: Record<Dialect, string> = {
 };
 
 test('four dialects yield equivalent declarations, contracts, matches and machines', () => {
-  function normalized(dialect: Dialect): string {
-    return JSON.stringify(parse(programs[dialect], dialect), (key, value: unknown) => {
-      if (key === 'line' || key === 'column') return undefined;
-      return typeof value === 'bigint' ? `${value}n` : value;
-    });
-  }
   const canonical = normalized('next');
   expect(normalized('rust')).toEqual(canonical);
   expect(normalized('classic')).toEqual(canonical);
@@ -89,7 +84,8 @@ test('operators group by precedence and associate left', () => {
   const program = parse('fn check() -> Bool { !false || 9 - 5 - 2 == 1 + 1 * 1 && -3 < 0 }');
   expect(program.functions[0]?.body).toMatchObject({
     value: {
-      op: '||', left: { op: '!', value: { value: false } },
+      op: '||',
+      left: { op: '!', value: { value: false } },
       right: {
         op: '&&',
         left: {
@@ -114,21 +110,25 @@ test('nested types, exact literals, method chains, record updates and conditiona
   expect(program.functions[0]?.params[2]?.type).toBe('Map<String,List<Option<Nat>>>');
   expect(program.functions[0]?.body).toMatchObject({
     lets: [
-      { type: 'List<Nat>', value: { items: [{ value: 9007199254740993n }, { value: 1n }] } },
+      { type: 'List<Nat>', value: { items: [{ value: 9_007_199_254_740_993n }, { value: 1n }] } },
       { value: { value: 'line\n"' } },
     ],
     value: {
       kind: 'if',
+      // oxlint-disable-next-line unicorn/no-thenable -- Assert the conditional AST branch shape.
       then: {
         value: {
-          kind: 'record', base: { name: 'p' },
-          fields: [{
-            name: 'x',
-            value: {
-              name: 'size',
-              receiver: { name: 'append', args: [{ kind: 'field', name: 'y' }] },
+          kind: 'record',
+          base: { name: 'p' },
+          fields: [
+            {
+              name: 'x',
+              value: {
+                name: 'size',
+                receiver: { name: 'append', args: [{ kind: 'field', name: 'y' }] },
+              },
             },
-          }],
+          ],
         },
       },
       else: { kind: 'if' },
@@ -141,7 +141,7 @@ test('source positions include comments, CRLF and end of input', () => {
     ['// head\r\n/* a\r\nb */ fn f() -> Nat { @ }', 3, 22],
     ['fn f() -> Nat {\n  let x = 1\n  x\n}', 3, 3],
     ['fn f() -> Nat {\n  42', 2, 5],
-    ['fn f() -> String { "\\q" }', 1, 20],
+    [String.raw`fn f() -> String { "\q" }`, 1, 20],
     ['/* unfinished', 1, 1],
     ['"unfinished', 1, 1],
   ] as const) {
@@ -181,9 +181,9 @@ test('a generic closing bracket before assignment is distinct from comparison', 
 
 test('excessive nesting reports a source error before exhausting the host stack', () => {
   for (const source of [
-    `fn f() -> Bool { ${'!'.repeat(1_000)}true }`,
-    `fn f() -> Bool { ${'('.repeat(1_000)}true${')'.repeat(1_000)} }`,
-    `fn f() -> ${'List<'.repeat(1_000)}Nat${'>'.repeat(1_000)} { [] }`,
+    `fn f() -> Bool { ${'!'.repeat(1000)}true }`,
+    `fn f() -> Bool { ${'('.repeat(1000)}true${')'.repeat(1000)} }`,
+    `fn f() -> ${'List<'.repeat(1000)}Nat${'>'.repeat(1000)} { [] }`,
   ]) {
     expect(() => parse(source)).toThrow(DunlinError);
   }
@@ -191,13 +191,14 @@ test('excessive nesting reports a source error before exhausting the host stack'
 
 test('language guide examples execute as documented', async () => {
   const guide = await Bun.file(new URL('../../docs/language.md', import.meta.url)).text();
-  const examples = codeSamples(guide,'dunlin');
+  const examples = codeSamples(guide, 'dunlin');
   const runtime = new Runtime(parse(examples.join('\n')));
   expect(runtime.call('remaining', [7n, 3n])).toBe(4n);
   expect(() => runtime.call('remaining', [2n, 3n])).toThrow(DunlinError);
   const stock = { struct: 'Stock', fields: { count: 3n, label: 'pens' } };
   expect(runtime.call('adjust', [stock, { tag: 'Add', args: [2n] }])).toEqual({
-    struct: 'Stock', fields: { count: 5n, label: 'pens' },
+    struct: 'Stock',
+    fields: { count: 5n, label: 'pens' },
   });
   expect(stock.fields.count).toBe(3n);
   expect(runtime.call('firstOrZero', [[]])).toBe(0n);
@@ -211,12 +212,20 @@ test('language guide examples execute as documented', async () => {
 
 test('documented dialects execute simultaneous updates identically', async () => {
   const guide = await Bun.file(new URL('../../benchmarks/agentSyntax/variants.md', import.meta.url)).text();
-  for (const dialect of ['next','classic','rust','typescript'] as const) {
-    const samples=codeSamples(guide,dialect==='next'?'dunlin':'dunlin-'+dialect);
+  for (const dialect of ['next', 'classic', 'rust', 'typescript'] as const) {
+    const samples = codeSamples(guide, dialect === 'next' ? 'dunlin' : 'dunlin-' + dialect);
     expect(samples).toHaveLength(1);
     const runtime = new Runtime(parse(samples[0]!, dialect));
     expect(runtime.step('Counter', runtime.init('Counter'), 'tick', [])).toEqual({
-      count: 1n, previous: 0n,
+      count: 1n,
+      previous: 0n,
     });
   }
 });
+
+function normalized(dialect: Dialect): string {
+  return JSON.stringify(parse(programs[dialect], dialect), (key, value: unknown) => {
+    if (key === 'line' || key === 'column') return;
+    return typeof value === 'bigint' ? `${value}n` : value;
+  });
+}

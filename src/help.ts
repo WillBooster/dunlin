@@ -19,5 +19,5 @@ Check all clauses at runtime. --prove checks all public functions with ensures u
 }
 All updates read the previous state. Unspecified fields persist. A terminal state rejects every action. False guards reject without changing state.`,
   collections: `Collections are immutable. Use List<T> with [], .at(index), .append(x), .contains(x). Use Set<T> with emptySet(), .add(x), .remove(x), .contains(x). Use Map<K,V> with emptyMap(), .get(k), .put(k,v), .remove(k). Use .size() on strings and collections. Both .at and .get return Option<T>. Supply a type for empty values.
-pub fn first(ns: List<Nat>) -> Nat { match ns.at(0) { Some(n) => n, None => 0 } }`
+pub fn first(ns: List<Nat>) -> Nat { match ns.at(0) { Some(n) => n, None => 0 } }`,
 };

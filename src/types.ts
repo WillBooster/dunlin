@@ -42,8 +42,16 @@ export function shortName(name: string): string {
 
 export function variants(program: Program, type: Type): Map<string, Type[]> {
   const [name, args] = splitType(type);
-  if (name === 'Option') return new Map([['Some', [args[0]!]], ['None', []]]);
-  if (name === 'Result') return new Map([['Ok', [args[0]!]], ['Err', [args[1]!]]]);
-  const decl = program.enums.find(item => item.name === type);
-  return new Map(decl?.variants.map(item => [item.name, item.types]));
+  if (name === 'Option')
+    return new Map([
+      ['Some', [args[0]!]],
+      ['None', []],
+    ]);
+  if (name === 'Result')
+    return new Map([
+      ['Ok', [args[0]!]],
+      ['Err', [args[1]!]],
+    ]);
+  const decl = program.enums.find((item) => item.name === type);
+  return new Map(decl?.variants.map((item) => [item.name, item.types]));
 }

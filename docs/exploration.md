@@ -44,11 +44,11 @@ Call `explore(program, machine, inputs, budget)` with a parsed program, a public
 
 The explorer visits states breadth first. It counts each distinct valid state once, including the initial state. List order matters. Field order and insertion order in sets and maps do not affect equality.
 
-| Status | Meaning |
-| --- | --- |
-| `EXHAUSTIVE` | All reachable states and supplied calls were checked for this domain. Other arguments or actions could expose additional behavior. |
-| `VIOLATION` | A runtime check failed or a nonterminal state had no accepted input. An accepted call that leaves the state unchanged counts as enabled. |
-| `LIMIT` | A resource limit stopped the search. The result is inconclusive. |
+| Status       | Meaning                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `EXHAUSTIVE` | All reachable states and supplied calls were checked for this domain. Other arguments or actions could expose additional behavior.       |
+| `VIOLATION`  | A runtime check failed or a nonterminal state had no accepted input. An accepted call that leaves the state unchanged counts as enabled. |
+| `LIMIT`      | A resource limit stopped the search. The result is inconclusive.                                                                         |
 
 For a violation, replay `trace` in order from the initial state. A failed transition includes the failing call. A deadlock trace ends at the blocked state. If initialization fails, the trace is empty. For a limit, `reason` names the resource and `trace` shows the path being explored.
 
