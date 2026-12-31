@@ -34,14 +34,26 @@ function compare(parser: Parser, seeds: Set<string>) {
     for (const changed of mutations(seed)) inputs.add(changed);
   }
   let accepted = 0;
+  let limited = 0;
   let mismatches = 0;
   for (const source of inputs) {
     const expected = accepts(source);
+    if (expected === undefined) {
+      limited++;
+      continue;
+    }
     const actual = treeAccepts(parser, source);
     if (expected) accepted++;
     if (expected !== actual && ++mismatches <= 10) console.error(JSON.stringify({ source, expected, actual }));
   }
-  return { seeds: seeds.size, inputs: inputs.size, accepted, rejected: inputs.size - accepted, mismatches };
+  return {
+    seeds: seeds.size,
+    inputs: inputs.size,
+    accepted,
+    rejected: inputs.size - accepted - limited,
+    limited,
+    mismatches,
+  };
 }
 
 function* mutations(source: string): Generator<string> {
@@ -61,12 +73,13 @@ function* mutations(source: string): Generator<string> {
   }
 }
 
-function accepts(source: string): boolean {
+function accepts(source: string): boolean | undefined {
   try {
     parse(source);
     return true;
   } catch (error) {
     if (error instanceof DunlinError && error.code === 'PARSE') return false;
+    if (error instanceof DunlinError && error.code === 'LIMIT') return undefined;
     throw error;
   }
 }
