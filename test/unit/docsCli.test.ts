@@ -51,6 +51,20 @@ test('compiler errors identify a topic that the CLI can open', () => {
   }
 });
 
+test('collection arity counts visible arguments and keeps same-named user functions distinct', () => {
+  const source = 'fn get(x: Nat) -> Nat { x } fn f(m: Map<String,Nat>) -> Nat';
+  for (const [call, message, topic] of [
+    ['m.get("a", 0)', 'get expects 1 argument(s), got 2', 'collections'],
+    ['m.size(1)', 'size expects 0 argument(s), got 1', 'collections'],
+    ['get(1, 2)', 'get expects 1 argument(s), got 2', 'functions'],
+    ['size(m, 1)', 'size expects 1 argument(s), got 2', 'collections'],
+  ]) {
+    expect(cli(['--check', '-'], 1, `${source} { ${call} }`).diagnostics).toMatchObject([
+      { code: 'ARITY', message, docs: `dunlinc docs ${topic}` },
+    ]);
+  }
+});
+
 test('failed verification points to report interpretation and failures during execution to the broken contract', () => {
   const domain = resolve(import.meta.dir, '../../examples/orders.json');
   const source = 'pub machine Shelf { state {} action order(n: Nat) { requires false; next {} } }';

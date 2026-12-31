@@ -314,11 +314,12 @@ class Checker {
     const { name } = e;
     const empty = emptyTypes.get(name);
     if (empty) {
-      arity(name, args.length, 0, e);
+      arity(name, args.length, 0, e, 'collections.construction');
       if (!expected?.startsWith(`${empty}<`)) fail('TYPE', `${name} needs an expected ${empty} type`, e, 'collections');
       return expected;
     }
-    arity(name, args.length, name === 'size' ? 1 : name === 'put' ? 3 : 2, e);
+    const params = name === 'size' ? 0 : name === 'put' ? 2 : 1;
+    arity(name, e.args.length, e.receiver ? params : params + 1, e, 'collections');
     const update = ['append', 'add', 'put', 'remove'].includes(name);
     const type = this.expr(args[0]!, env, update ? expected : undefined);
     const [kind, [key, value]] = splitType(type);
