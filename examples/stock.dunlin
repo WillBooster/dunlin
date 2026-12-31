@@ -1,0 +1,20 @@
+pub fn sell(stock: Nat, count: Nat) -> Nat
+  requires count <= stock;
+  ensures result + count == stock;
+{
+  stock - count
+}
+
+pub machine Shelf {
+  state { stock: Nat, previous: Nat }
+  init { stock: 3, previous: 3 }
+
+  action order(count: Nat) {
+    requires count > 0 && count <= stock;
+    next { stock: sell(stock, count), previous: stock }
+  }
+
+  pub view sold() -> Nat { previous - stock }
+  invariant nonIncreasing { stock <= previous }
+  terminal { stock == 0 }
+}

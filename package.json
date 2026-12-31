@@ -1,0 +1,25 @@
+{
+  "name": "@willbooster/dunlin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Executable contracts and state machines for coding agents",
+  "license": "Apache-2.0",
+  "author": "WillBooster Inc.",
+  "repository": { "type": "git", "url": "git+https://github.com/WillBooster/dunlin.git" },
+  "type": "module",
+  "exports": "./src/index.ts",
+  "bin": { "dunlinc": "./src/cli.ts" },
+  "scripts": {
+    "dunlinc": "bun src/cli.ts",
+    "experiment": "bun benchmarks/agentSyntax/run.ts",
+    "test": "bun test",
+    "verify": "tsc --noEmit"
+  },
+  "dependencies": { "zod": "4.6.7" },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "@tsconfig/bun": "1.0.12",
+    "typescript": "7.1.2",
+    "js-tiktoken": "1.0.21"
+  }
+}
