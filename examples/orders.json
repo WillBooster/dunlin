@@ -1,0 +1,7 @@
+{
+  "machine": "Shelf",
+  "inputs": [
+    { "action": "order", "args": [1] },
+    { "action": "order", "args": [2] }
+  ]
+}

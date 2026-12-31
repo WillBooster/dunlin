@@ -1,2 +1,57 @@
-# dunlin
-A language for executable contracts and state machines, designed for coding agents.
+# Dunlin
+
+Dunlin lets coding agents describe pure calculations and state transitions. The same checked program runs in Bun, feeds a bounded state explorer and supplies arithmetic contracts to a theorem prover.
+
+Start with the [agent reference](docs/agent.md). The [language guide](docs/language.md) explains the grammar, and the [exploration guide](docs/exploration.md) shows how to replay a failing transition.
+
+## Run a program
+
+Install Bun 1.5 and put the Z3 executable on your PATH for proofs. From the repository root run the following commands.
+
+```sh
+bun install --frozen-lockfile
+bun run dunlinc --check examples/stock.dunlin
+bun run dunlinc --call examples/stock.dunlin sell '[7,3]'
+bun run dunlinc --verify examples/stock.dunlin examples/orders.json
+bun run dunlinc --prove examples/stock.dunlin
+```
+
+The sale returns four items in stock. The explorer visits six states for orders of one or two items. The prover checks the stock equation for every pair of natural numbers satisfying the precondition.
+
+```dunlin
+pub fn sell(stock: Nat, count: Nat) -> Nat
+  requires count <= stock;
+  ensures result + count == stock;
+{
+  stock - count
+}
+```
+
+Use `--inspect FILE` for public declarations and contract expressions. Use `--help-topic` with `syntax`, `machines`, `collections` or `contracts`. Pass `-` as the source file to read standard input. The CLI emits one JSON object and exits unsuccessfully when `ok` is false. CLI inputs support booleans, strings, safe integers and exact integers written as `{"integer":"123"}`. Integer results always use the exact form.
+
+## Embed in TypeScript
+
+```ts
+import { compile } from './src/index';
+
+const shelf = compile(await Bun.file('examples/stock.dunlin').text());
+const before = shelf.init('Shelf');
+const after = shelf.step('Shelf', before, 'order', [2n]);
+if (after) console.log(shelf.view('Shelf', after, 'sold', []));
+```
+
+The API represents integers with bigint. Treat returned fields and input values as immutable. A rejected action returns undefined. Contract violations raise a DunlinError with a code and source position.
+
+## Verification limits
+
+The explorer checks the supplied action arguments. A deadlock is relative to that domain. A limit or violation includes a trace. Choose a domain that covers the intended transitions.
+
+The proof command checks public functions with postconditions. It translates Bool, Int, Nat, arithmetic, comparisons, Boolean logic, let bindings and conditionals into Z3 formulas. It checks for reachable natural subtraction underflow, including in contract expressions. PROVED covers mathematical integers and excludes runtime resource limits. A satisfiable failure query returns COUNTEREXAMPLE. Impossible preconditions yield VACUOUS. Unsupported constructs, time limits and missing solvers yield UNKNOWN. The command fails for an empty target list or any result other than PROVED.
+
+## Development
+
+Run `bun run verify` and `bun test`. See the [syntax study](benchmarks/agentSyntax/README.md) for blinded tasks, experimental grammars and scoring rules. Only the default syntax is exposed through the public compiler.
+
+## License
+
+[Apache License 2.0](LICENSE)
