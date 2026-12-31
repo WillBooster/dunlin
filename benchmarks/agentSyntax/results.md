@@ -1,6 +1,6 @@
 # Agent syntax results
 
-Dunlin uses inline field initializers and a single simultaneous update. The [trial records](trials.jsonl) contain 972 CLI trials through variant J. Each includes every attempt's token counts and verdict. K is the live CLI reference. Its additional guidance on constructing collections is outside these measurements. The separate subagent check below uses no CLI trials.
+Dunlin uses inline field initializers and a single simultaneous update. The [trial records](trials.jsonl) contain 972 CLI trials through variant J. Each includes every attempt's token counts and verdict. K is the live CLI reference. Its additional guidance on constructing collections and writing provable contracts is outside these measurements. The separate subagent check below uses no CLI trials.
 
 ## Variant J
 

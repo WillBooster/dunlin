@@ -44,6 +44,8 @@ const constructors =
 
 export const topics = {
   ...examples,
+  contracts: `${examples.contracts}
+--prove checks public functions with ensures. Use only Nat, Int, Bool, operators, let and if. No calls, match or records. Require PROVED. VACUOUS means no input meets the preconditions.`,
   data: `${examples.data}
 ${constructors}`,
   machines: `${examples.machines}
