@@ -190,7 +190,7 @@ A machine may omit `terminal` or supply one Boolean condition. A true condition 
 - `List<T>` uses `[a,b]` `.at(i)` `.append(x)` `.contains(x)`. `Set<T>` uses `emptySet()` `.add(x)` `.contains(x)` `.remove(x)`. `Map<K,V>` uses `emptyMap()` `.get(k)` `.put(k,v)` `.remove(k)`. All and strings support `.size()`.
 - Unwrap lookups with `match o { Some(x) => x, None => y }`. Annotate empty collections. Use `let o: Option<Nat> = None;` and `Result<T,E>` for `Ok(x)`, `Err(e)`.
 - Structs need all fields or `P { x: 1, ..p }`. Enum `E::A(1)`.
-- Read bare state names. End actions with `next { x: x + 1 }`.
+- Initialize state fields independently. Elsewhere read bare state names. End actions with `next { x: x + 1 }`.
 
 No built-in `min`, `/`, `%`, `as`, `mut`, `return`, `xs[i]`, `Vec` or `X::new()`.
 
