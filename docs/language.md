@@ -110,7 +110,7 @@ pub fn adjust(item: Stock, change: Change) -> Stock {
 }
 ```
 
-`..item` copies omitted fields. Use `match map.get(k) { Some(x) => x, None => fallback }` for `Option<T>`. `Result<T,E>` has `Ok(x)` and `Err(e)`.
+Supply all declared fields or use `..item` to copy omitted fields. Use `match map.get(k) { Some(x) => x, None => fallback }` for `Option<T>`. `Result<T,E>` has `Ok(x)` and `Err(e)`. When context gives no type, annotate `let x: Option<Nat> = None;` or `let r: Result<Nat,String> = Ok(1);`.
 
 ### Match
 
@@ -185,7 +185,8 @@ A machine may omit `terminal` or supply one Boolean condition. A true condition 
 
 Start with `dunlinc --check FILE`. Read the first diagnostic's location, message and suggested documentation topic.
 
-- `PARSE` or `NAME` — check delimiters and declarations with `dunlinc docs syntax`.
+- `PARSE` — check delimiters with `dunlinc docs syntax`.
+- `NAME` — check methods in `collections`, fields in `data`, state in `machines` or bindings in `syntax.names`.
 - `DUPLICATE` or `ARITY` — check names and parameter counts.
 - `TYPE`, `MATCH` or `UNDERFLOW` — check annotations, missing cases and unsigned subtraction.
 - `PRECONDITION` or `POSTCONDITION` — see `dunlinc docs contracts`.
@@ -196,7 +197,7 @@ Start with `dunlinc --check FILE`. Read the first diagnostic's location, message
 
 Use `-` as the source path to read stdin, for example `dunlinc --check -`. Use `dunlinc --call FILE FUNCTION JSON_ARRAY` to call a public function.
 
-Pass a JSON array of booleans, strings and safe integers. For an exact integer use `{"integer":"9007199254740993"}`. The CLI cannot pass records, enums or collections as arguments. For these, call the function from Dunlin or use the TypeScript API.
+Match the parameter count, order and types. Use `[1]` for one `Nat` and `["1"]` for one `String`. Pass a JSON array of booleans, strings and safe integers. For an exact integer use `{"integer":"9007199254740993"}`. The CLI cannot pass records, enums or collections as arguments. For these, call the function from Dunlin or use the TypeScript API.
 
 For example, save the function from `dunlinc docs contracts` in `stock.dunlin` and run `dunlinc --call stock.dunlin remaining '[7,3]'`. The result is `{"integer":"4"}`.
 

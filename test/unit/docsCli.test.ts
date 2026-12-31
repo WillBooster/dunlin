@@ -40,6 +40,13 @@ test('compiler errors identify a topic that the CLI can open', () => {
   for (const [source, code, topic] of [
     ['fn f() -> Nat { f() }', 'RECURSION', 'syntax'],
     ['fn f(x: Int) -> Nat { x }', 'TYPE', 'types.numeric'],
+    ['fn f(xs: List<Nat>) -> Nat { xs.len() }', 'NAME', 'collections'],
+    ['fn f(xs: Vec<Nat>) -> Nat { 0 }', 'TYPE', 'collections'],
+    ['fn f(xs: List<Nat>) -> Nat { xs.at(0) }', 'TYPE', 'data'],
+    ['fn f() -> Nat { let x = None; 0 }', 'TYPE', 'data'],
+    ['struct P { x: Nat } fn f(p: P) -> Nat { p.y }', 'NAME', 'data'],
+    ['struct P { x: Nat, y: Nat } fn f() -> P { P { x: 1 } }', 'TYPE', 'data'],
+    ['machine M { state { a: Nat = 0 } action b() { next { a: state.a } } }', 'NAME', 'machines'],
     ['fn f() -> Nat { let x = []; 0 }', 'TYPE', 'collections'],
     ['fn f(v: Option<Nat>) -> Nat { match v { None => 0 } }', 'MATCH', 'data.match'],
     ['machine M { state {} action a() {} }', 'PARSE', 'machines.next'],
@@ -75,6 +82,21 @@ test('failed verification points to report interpretation and failures during ex
   const fn = 'pub fn f(n: Nat) -> Nat requires n > 0; { n }';
   expect(cli(['--call', '-', 'f', '[0]'], 1, fn).diagnostics).toMatchObject([
     { code: 'PRECONDITION', docs: 'dunlinc docs contracts' },
+  ]);
+});
+
+test('invalid arguments point to the input format while source errors keep their topic', () => {
+  const domain = resolve(import.meta.dir, '../../examples/orders.json');
+  const source = 'pub machine Shelf { state {} action order(n: String) { next {} } }';
+  expect(cli(['--verify', '-', domain], 1, source).diagnostics).toMatchObject([
+    { code: 'TYPE', docs: 'dunlinc docs verification' },
+  ]);
+  const call = ['--call', '-', 'f', '["1"]'];
+  expect(cli(call, 1, 'pub fn f(n: Nat) -> Nat { n }').diagnostics).toMatchObject([
+    { code: 'TYPE', docs: 'dunlinc docs diagnostics.inputs' },
+  ]);
+  expect(cli(call, 1, 'pub fn f(n: Nat) -> Int { n }').diagnostics).toMatchObject([
+    { code: 'TYPE', docs: 'dunlinc docs types.numeric' },
   ]);
 });
 
