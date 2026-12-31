@@ -18,7 +18,7 @@ Construct `Pair { x: 1, y: 2 }`. Use `if b { x } else { y }` and `match v { Empt
 
 Types include `Nat` (unsigned), `Int` (signed), `Bool`, `Option<T>` (`Some(x)`, `None`), `Result<T,E>` (`Ok(x)`, `Err(e)`). No mixing numeric types. Operators include `+ - * == != < <= > >= ! && ||`. No loops, mutation or recursion.
 
-Create `List<T>` with `[a,b]`, `Set<T>` with `emptySet()`, `Map<K,V>` with `emptyMap()`. Empty values need a type, e.g. `let xs: List<Nat> = [];`. Use list `.at(i)`, `.append(x)`, set `.add(x)`, `.contains(x)`, map `.get(k)`, `.put(k,v)`. Lookups yield `Option`. Updates return new values.
+Create `List<T>` with `[a,b]`, `Set<T>` with `emptySet()`, `Map<K,V>` with `emptyMap()`. Type empty values, e.g. `let xs: List<Nat> = [];`. Lists use `.at(i)` and `.append(x)`, sets `.add(x)` and `.contains(x)`, maps `.get(k)` and `.put(k,v)`. Sets and maps have `.remove(k)`. All have `.size()`. Lookups yield `Option`. Updates return new values.
 
 ```dunlin
 pub machine Meter {

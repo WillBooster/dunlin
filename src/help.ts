@@ -2,6 +2,9 @@ const expressions =
   'Rust expressions. Immutable let, final expression, no return, loops or recursion. Nat unsigned, Int signed, Bool, String. No mixing types. Operators + - * == != < <= > >= ! && ||.';
 const example = 'pub fn lower(a: Nat, b: Nat) -> Nat { let pick = a < b; if pick { a } else { b } }';
 
+const operations =
+  'List<T> .at(i) .append(x), Set<T> .add(x) .contains(x), Map<K,V> .get(k) .put(k,v). All have .size(). Sets and maps have .remove(k). Lookups yield Option. Updates return new values.';
+
 export const examples = {
   functions: `${expressions}
 ${example}`,
@@ -12,7 +15,7 @@ pub fn swap(p: Pair) -> Pair { Pair { x: p.y, y: p.x } }
 pub enum Item { Empty, Full(Nat) }
 match v { Item::Empty => 0, Item::Full(n) => n }
 Option<T> has Some(x), None. Result<T,E> has Ok(x), Err(e).
-List<T> .at(i) .append(x), Set<T> .add(x) .contains(x), Map<K,V> .get(k) .put(k,v). All have .size(). Sets and maps have .remove(k). Lookups yield Option. Updates return new values.`,
+${operations}`,
   edits:
     'Keep the given Dunlin syntax. Rust expressions, no return. Nat subtraction must stay nonnegative. Every next field reads the old state.',
   syntax: `Functions use Rust-style signatures, immutable let bindings and a final expression.
@@ -49,5 +52,7 @@ export const topics = {
   data: `${examples.data}
 ${constructors}`,
   machines: `${examples.machines}
-${constructors}`,
+${constructors}
+${operations}
+match m.get(k) { Some(v) => v, None => 0 }`,
 };
