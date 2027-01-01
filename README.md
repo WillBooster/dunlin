@@ -5,7 +5,18 @@
 
 Dunlin lets coding agents describe pure calculations and state transitions. The same checked program runs in Bun, feeds a bounded state explorer and supplies arithmetic contracts to a theorem prover.
 
-For a checkout, run `bun run dunlinc docs`. With the binary on PATH, a project's agent instructions can be one line.
+## Install
+
+Use Bun 1.5 or later for the CLI and TypeScript API. Only `--prove` needs Z3 on your PATH.
+
+```sh
+bun add https://github.com/WillBooster/dunlin/releases/download/v0.1.0/willbooster-dunlin-0.1.0.tgz
+bun run dunlinc docs
+```
+
+This installs `@willbooster/dunlin` from [GitHub Releases](https://github.com/WillBooster/dunlin/releases).
+
+With the binary on PATH, a project's agent instructions can be one line.
 
 > Use `dunlinc docs` to learn Dunlin.
 
@@ -15,7 +26,7 @@ The CLI embeds the [language guide](docs/language.md) and [exploration guide](do
 
 ## Run a program
 
-Install Bun 1.5 and put the Z3 executable on your PATH for proofs. From the repository root run the following commands.
+From the repository root run the following commands.
 
 ```sh
 bun install --frozen-lockfile
@@ -43,9 +54,9 @@ Pass `-` as the source file to read standard input. The CLI emits one JSON objec
 ## Embed in TypeScript
 
 ```ts
-import { compile } from './src/index';
+import { compile } from '@willbooster/dunlin';
 
-const shelf = compile(await Bun.file('examples/stock.dunlin').text());
+const shelf = compile(await Bun.file('node_modules/@willbooster/dunlin/examples/stock.dunlin').text());
 const before = shelf.init('Shelf');
 const after = shelf.step('Shelf', before, 'order', [2n]);
 if (after) console.log(shelf.view('Shelf', after, 'sold', []));

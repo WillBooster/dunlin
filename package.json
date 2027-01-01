@@ -1,7 +1,6 @@
 {
   "name": "@willbooster/dunlin",
   "version": "0.1.0",
-  "private": true,
   "description": "Executable contracts and state machines for coding agents",
   "license": "Apache-2.0",
   "author": "WillBooster Inc.",
@@ -12,8 +11,17 @@
   "bin": {
     "dunlinc": "./src/cli.ts"
   },
+  "files": [
+    "src",
+    "docs",
+    "examples"
+  ],
   "type": "module",
   "exports": "./src/index.ts",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "dunlinc": "bun src/cli.ts",
     "experiment": "bun benchmarks/agentSyntax/run.ts",
@@ -42,5 +50,8 @@
     "lefthook": "2.3.3",
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
   }
 }
