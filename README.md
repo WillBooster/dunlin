@@ -1,7 +1,7 @@
 # Dunlin
 
 [![Test](https://github.com/WillBooster/dunlin/actions/workflows/test.yml/badge.svg)](https://github.com/WillBooster/dunlin/actions/workflows/test.yml)
-[![wbfy](https://img.shields.io/badge/wbfy-22.23.3-1e90ff.svg)](https://github.com/WillBooster/shared/tree/main/packages/wbfy)
+[![wbfy](https://img.shields.io/badge/wbfy-22.24.0-1e90ff.svg)](https://github.com/WillBooster/shared/tree/main/packages/wbfy)
 
 Dunlin lets coding agents describe pure calculations and state transitions. The same checked program runs in Bun, feeds a bounded state explorer and supplies arithmetic contracts to a theorem prover.
 
